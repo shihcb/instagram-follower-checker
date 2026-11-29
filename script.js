@@ -6012,7 +6012,7 @@ window.indicatorBetween = (...a) => indicatorBetween(...a); // (the swipe in fea
 // easing. The browser's own smooth scroll starts much faster than the
 // highlight's ease-in, so the highlight was first dragged back with the
 // tabs and then swung forward — the choppy part of the switch.
-const instructionsEase = cubicBezierEasing(0.2, 0.6, 0.2, 1); // the highlight's (IND_EASE)
+const instructionsEase = cubicBezierEasing(0.3, 0.15, 0.1, 1); // the highlight's (IND_EASE)
 let instructionsInstant = false; // opening: jump straight there
 function scrollInstructionsNav(nav, target) {
   const max = nav.scrollWidth - nav.clientWidth;
@@ -6049,15 +6049,16 @@ function scrollInstructionsNav(nav, target) {
 // between them stretches sideways only (its lines keep their weight). Their
 // edges meet on whole screen pixels: no seam.
 // The tab highlight's own timing (the owner's, Nov 27, 2026: "the select box
-// just feels slow to move when i click a tab", then of a quick 350ms one: "it
-// feels too quick. i want it to slide and glide", then of a 600ms one that
-// was still moving after the page had landed: "still laggy"): 450ms, landing
-// with the page, on a curve that sets off at once (half way in about 110ms)
-// and glides the rest of the way in.
-const IND_MS = 450;
-const IND_EASE = 'cubic-bezier(0.2, 0.6, 0.2, 1)';
-const IND_TRAIL = cubicBezierEasing(0.5, 0.05, 0.25, 1); // (the edge behind: a beat later, landing with the lead)
-const IND_STEPS = 30;
+// just feels slow to move when i click a tab", of a quick 350ms one "it feels
+// too quick. i want it to slide and glide"; Nov 29, 2026, of a 450ms one that
+// leapt 60% of the way in its first 90ms: "the liquid glass sliding feels like
+// it jumps too quick instead of smoothly and slowly gliding"): 700ms, setting
+// off at once but softly — a third of the way at 140ms — and gliding the rest
+// of the way in. The edge behind follows close (IND_TRAIL): a gentle stretch.
+const IND_MS = 700;
+const IND_EASE = 'cubic-bezier(0.3, 0.15, 0.1, 1)';
+const IND_TRAIL = cubicBezierEasing(0.45, 0.05, 0.12, 1); // (the edge behind: a beat later, landing with the lead)
+const IND_STEPS = 40;
 const IND_CAP = 10, IND_BASE = 100;
 function indicatorPill(indicator) {
   if (indicator._parts) return indicator._parts;

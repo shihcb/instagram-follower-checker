@@ -62,12 +62,14 @@ exactly the instructions modal's open/close timing: every animation in the
 app (entering, leaving, resizing, sliding, tab switches, counters, charts)
 uses it unless told otherwise — hover/press/focus color changes too. Only
 loading spinners and looping decorations are exempt. The tab highlight (the box
-under a switcher's tab) lands with the page — 450ms — on its own curve,
-`cubic-bezier(0.2, 0.6, 0.2, 1)` (IND_MS / IND_EASE: off at once, half way in
-about 110ms, then a soft glide in; the owner's, Nov 27, 2026: "the select box
-just feels slow to move when i click a tab", of a 350ms one "it feels too
-quick. i want it to slide and glide", of a 600ms one still moving after the
-page landed "still laggy"), a bar's own scroll with it. It's a pane of liquid glass
+under a switcher's tab) glides slowly and smoothly — 700ms on its own curve,
+`cubic-bezier(0.3, 0.15, 0.1, 1)` (IND_MS / IND_EASE: off at once but softly,
+a third of the way at 140ms, then a long glide in; the owner's, Nov 27, 2026:
+"the select box just feels slow to move when i click a tab", of a 350ms one
+"it feels too quick. i want it to slide and glide"; Nov 29, 2026, of a 450ms
+one that leapt 60% of the way in 90ms: "the liquid glass sliding feels like it
+jumps too quick instead of smoothly and slowly gliding"), a bar's own scroll
+with it. It's a pane of liquid glass
 (the owner's, Nov 28, 2026: "make the tab select box be liquid glass and have
 it glide smoothly to its new tab"): lit from above, a hairline edge, a shine
 along its top and a shade along its foot (`--glass-*` tokens; no blur behind
