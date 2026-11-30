@@ -4330,18 +4330,43 @@ function fadeIn(node) {
 // The crossfade's two halves (swapText, and anything swapped in place) —
 // exactly the financial dashboard's: the old fades out where it was and the
 // new fades in, both on the list 3 slide (450ms, MOTION's curve), at once.
+// Plain words fade by their colour, never by opacity: Safari draws whatever
+// fades by opacity on a layer of its own snapped to whole pixels, and puts it
+// back where it belongs when the fade ends — a date between two pixels
+// ("october" in the stats timeline) faded in a fraction of a pixel off and
+// snapped into place after it changed from "november" (the owner's, Nov 30,
+// 2026). Anything with more than words in it (a badge, a check, a gradient's
+// clipped text) still fades as it did.
+function inkOf(node) {
+  if (!node || node.firstElementChild) return null;
+  const cs = getComputedStyle(node);
+  const c = cs.color, fill = cs.webkitTextFillColor;
+  if (fill && fill !== c && fill !== 'currentcolor') return null;
+  const a = /rgba?\(([^)]+)\)/.exec(c);
+  if (a) { const parts = a[1].split(/[\s,/]+/).filter(Boolean); if (parts.length > 3 && parseFloat(parts[3]) === 0) return null; }
+  if (c === 'transparent') return null;
+  return c;
+}
 function crossOut(node, from = 1) {
+  const ink = inkOf(node);
+  if (ink && from >= 0.99) return node.animate([{ color: ink }, { color: 'transparent' }], { ...MOTION, fill: 'forwards' });
   return node.animate([{ opacity: from }, { opacity: 0 }], { ...MOTION, fill: 'forwards' });
 }
 function crossIn(node) {
   if (!canAnimate(node)) return null;
+  // (a fade still under way from the last swap: let go first, so the colour
+  // read is its own — never the half-faded one, which it would land on and
+  // then jump from)
+  if (node._inkFade) { node._inkFade.cancel(); node._inkFade = null; }
+  const ink = inkOf(node);
+  if (ink) { const an = node.animate([{ color: 'transparent' }, { color: ink }], { ...MOTION, fill: 'backwards' }); node._inkFade = an; an.finished.then(() => { if (node._inkFade === an) node._inkFade = null; }, () => {}); return an; }
   return node.animate([{ opacity: 0 }, { opacity: 1 }], { ...MOTION, fill: 'backwards' });
 }
 // The text swap: text that changes fades out exactly where it was (a copy
 // pinned there) while the new text fades in. `resize` (buttons, pills —
 // anything as wide as its words): the word slide too — its width eases from
 // the old words' to the new ones', so what's beside it slides over.
-function swapText(el, text, { resize = false } = {}) {
+function swapText(el, text, { resize = false, still = false } = {}) {
   if (!el) return;
   // (asked while it's out of the page for a moment — a list putting its rows
   // back as it redraws: the fade done once it's back, a frame on — never the
@@ -4395,6 +4420,11 @@ function swapText(el, text, { resize = false } = {}) {
     const inkLeft = (node) => { const rg = document.createRange(); rg.selectNodeContents(node); return rg.getBoundingClientRect().left; };
     const dx = (inkLeft(ghost) - inkLeft(el)) / k;
     if (Math.abs(dx) > 0.01) ghost.style.left = `${parseFloat(ghost.style.left) - dx}px`;
+    // (and its height to the fraction of a pixel: a word sitting between two
+    // pixels dropped .3px as it began to fade)
+    const inkTop = (node) => { const rg = document.createRange(); rg.selectNodeContents(node); return rg.getBoundingClientRect().top; };
+    const dy = (inkTop(ghost) - inkTop(el)) / k;
+    if (Math.abs(dy) > 0.01) ghost.style.top = `${parseFloat(ghost.style.top) - dy}px`;
     const drop = () => ghost.remove();
     crossOut(ghost, shown).finished.then(drop, drop);
     setTimeout(drop, ROW_MOTION_MS + 350);
@@ -4413,7 +4443,9 @@ function swapText(el, text, { resize = false } = {}) {
       ghost.style.transform = `translate(${(n.left - h.left - (at.left - hr.left)) / k}px, ${(n.top - h.top - (at.top - hr.top)) / k}px)`;
       requestAnimationFrame(follow);
     };
-    if (at && Number.isFinite(left0) && Number.isFinite(top0)) requestAnimationFrame(follow);
+    // (`still`: the words around it don't move — a date against the right
+    // edge whose month changes width — so the old word fades where it was)
+    if (!still && at && Number.isFinite(left0) && Number.isFinite(top0)) requestAnimationFrame(follow);
   }
   if (el._swapWidth) { el._swapWidth.cancel(); el._swapWidth = null; }
   // (its height eased too when the new words take another number of lines:

@@ -97,7 +97,13 @@ lists (taken out, Nov 15, 2026) — and a push taking over starts at the speed
 things already had (slideSpeed / slideTiming) — the owner's, Nov 11, 2026:
 "it feels laggy when swiping thru tabs or clicking thru tabs"; texts just fade (fadeEmptyIn), and text that changes
 fades across — the old words out where they were, the new in (swapText;
-`{ resize: true }` for buttons and pills, so their width eases too). When the
+`{ resize: true }` for buttons and pills, so their width eases too) — plain
+words by their colour, never by opacity (Safari drew an opacity fade on a
+layer snapped to whole pixels and put it back after: the stats timeline's
+"october" snapped into place after changing from "november" — the owner's,
+Nov 30, 2026; inkOf / crossIn); the timeline's last date, against the right
+edge, puts its new month straight where it lands, the old one fading where
+it was (`still`). When the
 page gets shorter it glides up on the curve (setupPageGlide). A button waiting on
 something (log in, a saved import coming down) keeps its words, dimmed a
 little, and fills like google drive's sync bar — the tint alone growing across from

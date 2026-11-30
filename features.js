@@ -2488,7 +2488,13 @@
     if (!canAnimate(span) || (shortDate(a) === shortDate(z) && yearOf(a) === yearOf(z))) { mon.textContent = m; day.textContent = String(d1); return; }
     mon.textContent = monthOf(a);
     day.textContent = String(d0);
-    swapText(mon, m, { resize: true });
+    // (the last date sits against the right edge: its day never moves, so its
+    // month goes straight where it lands — eased from the old word's width,
+    // "october" slid right half a word into place after "november" went:
+    // the owner's, Nov 30, 2026. The first date's day follows its month.)
+    const row = span.parentElement;
+    const rightEdge = !!row && row.children.length > 1 && span === row.lastElementChild;
+    swapText(mon, m, { resize: !rightEdge, still: rightEdge });
     if (d0 === d1) return;
     const t0 = performance.now();
     const step = (now) => {
