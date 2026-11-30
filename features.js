@@ -2488,13 +2488,11 @@
     if (!canAnimate(span) || (shortDate(a) === shortDate(z) && yearOf(a) === yearOf(z))) { mon.textContent = m; day.textContent = String(d1); return; }
     mon.textContent = monthOf(a);
     day.textContent = String(d0);
-    // (the last date sits against the right edge: its day never moves, so its
-    // month goes straight where it lands — eased from the old word's width,
-    // "october" slid right half a word into place after "november" went:
-    // the owner's, Nov 30, 2026. The first date's day follows its month.)
-    const row = span.parentElement;
-    const rightEdge = !!row && row.children.length > 1 && span === row.lastElementChild;
-    swapText(mon, m, { resize: !rightEdge, still: rightEdge });
+    // (both dates alike — the month's box easing to the new word's width as
+    // it fades across, the day moving with it — the last one, against the
+    // right edge, mirrored: put straight in place, its new month ran over
+    // the old one still fading, "novembetober": the owner's, Nov 30, 2026)
+    swapText(mon, m, { resize: true });
     if (d0 === d1) return;
     const t0 = performance.now();
     const step = (now) => {

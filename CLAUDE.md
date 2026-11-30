@@ -101,9 +101,9 @@ fades across — the old words out where they were, the new in (swapText;
 words by their colour, never by opacity (Safari drew an opacity fade on a
 layer snapped to whole pixels and put it back after: the stats timeline's
 "october" snapped into place after changing from "november" — the owner's,
-Nov 30, 2026; inkOf / crossIn); the timeline's last date, against the right
-edge, puts its new month straight where it lands, the old one fading where
-it was (`still`). When the
+Nov 30, 2026; inkOf / crossIn); the timeline's two dates roll alike, the
+month's box easing to the new word's width (the last one mirrored, against
+the right edge). When the
 page gets shorter it glides up on the curve (setupPageGlide). A button waiting on
 something (log in, a saved import coming down) keeps its words, dimmed a
 little, and fills like google drive's sync bar — the tint alone growing across from

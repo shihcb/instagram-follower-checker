@@ -4359,14 +4359,15 @@ function crossIn(node) {
   // then jump from)
   if (node._inkFade) { node._inkFade.cancel(); node._inkFade = null; }
   const ink = inkOf(node);
-  if (ink) { const an = node.animate([{ color: 'transparent' }, { color: ink }], { ...MOTION, fill: 'backwards' }); node._inkFade = an; an.finished.then(() => { if (node._inkFade === an) node._inkFade = null; }, () => {}); return an; }
+  if (ink) { const an = node.animate([{ color: 'transparent', offset: 0 }], { ...MOTION, fill: 'backwards' }); // (to its own colour as it is each frame: a colour changing meanwhile — a button dimming — is followed, never landed on stale then jumped)
+    node._inkFade = an; an.finished.then(() => { if (node._inkFade === an) node._inkFade = null; }, () => {}); return an; }
   return node.animate([{ opacity: 0 }, { opacity: 1 }], { ...MOTION, fill: 'backwards' });
 }
 // The text swap: text that changes fades out exactly where it was (a copy
 // pinned there) while the new text fades in. `resize` (buttons, pills —
 // anything as wide as its words): the word slide too — its width eases from
 // the old words' to the new ones', so what's beside it slides over.
-function swapText(el, text, { resize = false, still = false } = {}) {
+function swapText(el, text, { resize = false } = {}) {
   if (!el) return;
   // (asked while it's out of the page for a moment — a list putting its rows
   // back as it redraws: the fade done once it's back, a frame on — never the
@@ -4443,9 +4444,7 @@ function swapText(el, text, { resize = false, still = false } = {}) {
       ghost.style.transform = `translate(${(n.left - h.left - (at.left - hr.left)) / k}px, ${(n.top - h.top - (at.top - hr.top)) / k}px)`;
       requestAnimationFrame(follow);
     };
-    // (`still`: the words around it don't move — a date against the right
-    // edge whose month changes width — so the old word fades where it was)
-    if (!still && at && Number.isFinite(left0) && Number.isFinite(top0)) requestAnimationFrame(follow);
+    if (at && Number.isFinite(left0) && Number.isFinite(top0)) requestAnimationFrame(follow);
   }
   if (el._swapWidth) { el._swapWidth.cancel(); el._swapWidth = null; }
   // (its height eased too when the new words take another number of lines:
