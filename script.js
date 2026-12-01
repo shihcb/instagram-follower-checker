@@ -4367,6 +4367,13 @@ function crossIn(node) {
 // pinned there) while the new text fades in. `resize` (buttons, pills —
 // anything as wide as its words): the word slide too — its width eases from
 // the old words' to the new ones', so what's beside it slides over.
+// Screen size to layout size for a box drawn scaled (the guest preview
+// shows the app at a fraction of its size). Measured against offsetWidth /
+// offsetHeight, which are whole pixels: unscaled, that read 24.47px words as
+// a 0.98 scale, eased their box to a whole 24px and snapped it the last
+// half pixel when the ease ended — the stats dates' day jumped as the month
+// landed (Dec 1, 2026). Near 1 it's 1.
+const layoutScale = (drawn, laid) => { const k = laid ? drawn / laid : 1; return Math.abs(k - 1) < 0.05 ? 1 : k; };
 function swapText(el, text, { resize = false } = {}) {
   if (!el) return;
   // (asked while it's out of the page for a moment — a list putting its rows
@@ -4463,7 +4470,7 @@ function swapText(el, text, { resize = false } = {}) {
   if (block) {
     const [h1, laid] = atEnds(el, () => [el.getBoundingClientRect().height, el.offsetHeight]);
     if (Math.abs(h1 - h0) > 0.5) {
-      const kh = laid ? h1 / laid : 1;
+      const kh = layoutScale(h1, laid);
       const an = el.animate([{ height: `${h0 / kh}px`, overflow: 'hidden' }, { height: `${h1 / kh}px`, overflow: 'hidden' }], MOTION);
       el._swapHeight = an;
       an.finished.then(() => { if (el._swapHeight === an) el._swapHeight = null; }, () => {});
@@ -4472,7 +4479,7 @@ function swapText(el, text, { resize = false } = {}) {
   if (!fromW) return;
   const toW = el.getBoundingClientRect().width;
   if (Math.abs(toW - fromW) < 0.5) return;
-  const k = el.offsetWidth ? toW / el.offsetWidth : 1;
+  const k = layoutScale(toW, el.offsetWidth);
   el._swapWidth = el.animate([{ width: `${fromW / k}px`, boxSizing: 'border-box', overflow: 'hidden', whiteSpace: 'nowrap' },
     { width: `${toW / k}px`, boxSizing: 'border-box', overflow: 'hidden', whiteSpace: 'nowrap' }], MOTION);
   el._swapWidth.finished.then(() => { el._swapWidth = null; }, () => {});
@@ -4814,7 +4821,7 @@ function easeBoxHeight(box, from, { quick = false } = {}) {
   if (quick && Math.abs(box.getBoundingClientRect().height - from) < 0.5) return;
   const [to, laid] = atEnds(box, () => [box.getBoundingClientRect().height, box.offsetHeight]); // (where what's easing inside lands)
   if (!canAnimate(box) || Math.abs(to - from) < 0.5 || rowMotion.has(box)) return;
-  const k = laid ? to / laid : 1;
+  const k = layoutScale(to, laid);
   const an = box.animate([{ height: `${from / k}px`, overflow: 'hidden' }, { height: `${to / k}px`, overflow: 'hidden' }], MOTION);
   box._boxEase = an;
   an.finished.then(() => { if (box._boxEase === an) box._boxEase = null; }, () => {});

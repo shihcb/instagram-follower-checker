@@ -2493,15 +2493,13 @@
     // right edge, mirrored: put straight in place, its new month ran over
     // the old one still fading, "novembetober": the owner's, Nov 30, 2026)
     swapText(mon, m, { resize: true });
-    if (d0 === d1) return;
-    const t0 = performance.now();
-    const step = (now) => {
-      if (span._roll !== token || !span.isConnected) return;
-      const t = Math.min(1, (now - t0) / ROW_MOTION_MS);
-      day.textContent = String(t >= 1 ? d1 : Math.round(d0 + (d1 - d0) * rowEase(t)));
-      if (t < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+    if (d0 === d1) { day.textContent = String(d1); return; }
+    // (counted as every number is — countTo — its box easing as it gains or
+    // loses a figure: counting by hand, "10" turning to "9" dropped a figure
+    // in one frame, and the last date, pinned to the right edge, jumped its
+    // month across with it — "october" snapped where "november 25" came down
+    // to "october 9": the owner's, Dec 1, 2026)
+    countTo(day, d0, d1, String);
   }
   function timelineHtml(key) {
     const hist = readJSON(`import_history_${key}`, [])

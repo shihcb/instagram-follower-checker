@@ -103,7 +103,9 @@ layer snapped to whole pixels and put it back after: the stats timeline's
 "october" snapped into place after changing from "november" — the owner's,
 Nov 30, 2026; inkOf / crossIn); the timeline's two dates roll alike, the
 month's box easing to the new word's width (the last one mirrored, against
-the right edge). When the
+the right edge), each day counted as every number is (countTo — its box
+easing as it gains or loses a figure: counted by hand, "10" turning to "9"
+jumped the right date's month across: the owner's, Dec 1, 2026). When the
 page gets shorter it glides up on the curve (setupPageGlide). A button waiting on
 something (log in, a saved import coming down) keeps its words, dimmed a
 little, and fills like google drive's sync bar — the tint alone growing across from
