@@ -4347,21 +4347,34 @@ function inkOf(node) {
   if (c === 'transparent') return null;
   return c;
 }
+// (every fade given both its ends: one given only its start — to follow a
+// colour changing meanwhile — isn't taken by every Safari; the call threw,
+// and the swap stopped before its width eased: the stats dates' new month
+// snapped in instead of gliding — the owner's, Dec 1, 2026. And whatever a
+// fade does, it never stops the rest of a swap: on any error, opacity)
+function safeAnimate(node, frames, opts, fallback) {
+  try { return node.animate(frames, opts); } catch (e) { try { return node.animate(fallback, opts); } catch (e2) { return null; } }
+}
 function crossOut(node, from = 1) {
   const ink = inkOf(node);
-  if (ink && from >= 0.99) return node.animate([{ color: ink }, { color: 'transparent' }], { ...MOTION, fill: 'forwards' });
-  return node.animate([{ opacity: from }, { opacity: 0 }], { ...MOTION, fill: 'forwards' });
+  const fade = [{ opacity: from }, { opacity: 0 }];
+  const an = ink && from >= 0.99 ? safeAnimate(node, [{ color: ink }, { color: 'transparent' }], { ...MOTION, fill: 'forwards' }, fade) : safeAnimate(node, fade, { ...MOTION, fill: 'forwards' }, fade);
+  return an || { finished: Promise.resolve() };
 }
 function crossIn(node) {
   if (!canAnimate(node)) return null;
   // (a fade still under way from the last swap: let go first, so the colour
   // read is its own — never the half-faded one, which it would land on and
   // then jump from)
-  if (node._inkFade) { node._inkFade.cancel(); node._inkFade = null; }
+  if (node._inkFade) { try { node._inkFade.cancel(); } catch (e) {} node._inkFade = null; }
   const ink = inkOf(node);
-  if (ink) { const an = node.animate([{ color: 'transparent', offset: 0 }], { ...MOTION, fill: 'backwards' }); // (to its own colour as it is each frame: a colour changing meanwhile — a button dimming — is followed, never landed on stale then jumped)
-    node._inkFade = an; an.finished.then(() => { if (node._inkFade === an) node._inkFade = null; }, () => {}); return an; }
-  return node.animate([{ opacity: 0 }, { opacity: 1 }], { ...MOTION, fill: 'backwards' });
+  const fade = [{ opacity: 0 }, { opacity: 1 }];
+  if (ink) {
+    const an = safeAnimate(node, [{ color: 'transparent' }, { color: ink }], { ...MOTION, fill: 'backwards' }, fade);
+    if (an) { node._inkFade = an; an.finished.then(() => { if (node._inkFade === an) node._inkFade = null; }, () => {}); }
+    return an;
+  }
+  return safeAnimate(node, fade, { ...MOTION, fill: 'backwards' }, fade);
 }
 // The text swap: text that changes fades out exactly where it was (a copy
 // pinned there) while the new text fades in. `resize` (buttons, pills —
