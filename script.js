@@ -735,7 +735,8 @@ function setListBox(kind, users) {
 
 function isValidUsername(str) {
   // Instagram usernames: 1-30 chars, letters, numbers, underscores, periods.
-  return /^[a-zA-Z0-9._]{1,30}$/.test(str);
+  // (never only dots: "." and ".." aren't anyone's, and as an account they made a saved import's path leave its folder)
+  return /^[a-zA-Z0-9._]{1,30}$/.test(str) && !/^\.+$/.test(str);
 }
 
 /**
@@ -2930,6 +2931,7 @@ const LIST_NAME = /^follow(ing|ers)(_\d+)?( ?\(\d+\))?\.(html|txt|json)$/;
 // (an export downloaded as html has its profile file as html too)
 const isInfoFile = (name) => /^personal_information\.(json|html)$/.test(String(name).toLowerCase());
 const ZIP_WANTED = (name) => LIST_NAME.test(name) || isInfoFile(name) || UNFOLLOWED_FILE.test(name) || !!extraListKind(name);
+const ZIP_ENTRY_MAX = 100 * 1024 * 1024;
 async function unzipImportFiles(zip) {
   const size = zip.size;
   const read = async (start, len) => new DataView(await zip.slice(start, start + len).arrayBuffer());
@@ -2977,12 +2979,20 @@ async function unzipImportFiles(zip) {
     const base = name.split('/').pop();
     if (!base || name.startsWith('__MACOSX/') || !ZIP_WANTED(base.toLowerCase())) continue;
     if (name.includes('/')) out.nested = true; // (instagram's own: its files in folders)
+    // (a list file is a few megabytes: one saying more — or more of them than any export has — is never opened: a small
+    // crafted zip, inflated whole, held the import up for good)
+    if (usize > ZIP_ENTRY_MAX || out.length >= 400) continue;
     const head = await read(local, 30);
     const start = local + 30 + head.getUint16(26, true) + head.getUint16(28, true);
     const raw = zip.slice(start, start + csize);
     let data;
     if (method === 0) data = raw;
-    else if (method === 8) data = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    else if (method === 8) {
+      // (stopped once it's grown past what it said, or past the most a list file is: its stated size can lie)
+      let grown = 0;
+      const cap = new TransformStream({ transform(chunk, ctl) { grown += chunk.byteLength; if (grown > Math.min(ZIP_ENTRY_MAX, usize + 1024)) ctl.error(new Error('zip entry larger than it says')); else ctl.enqueue(chunk); } });
+      try { data = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw')).pipeThrough(cap)).blob(); } catch (err) { console.error('Zip entry skipped:', base, err); continue; }
+    }
     else continue;
     out.push(new File([data], base, { type: /\.html$/i.test(base) ? 'text/html' : 'application/json' }));
   }
@@ -8868,7 +8878,8 @@ async function pullFromCloudNow(uploadLocalFirst, stillWanted) {
             // The saved imports list (features.js). Only the list and each
             // import's changes travel; the uploaded files stay on the device
             // that imported them.
-            if (Array.isArray(itemData.imports)) storageSet(`import_log_${key}`, JSON.stringify(itemData.imports));
+            // (each by a whole number: one coming down otherwise — a crafted row — never drawn or used as a file's path)
+            if (Array.isArray(itemData.imports)) storageSet(`import_log_${key}`, JSON.stringify(itemData.imports.filter(x => x && Number.isInteger(x.n) && x.n > 0)));
             if (itemData.extras) writeExtraLists(key, itemData.extras);
             if (itemData.resets) Object.entries(itemData.resets).forEach(([type, at]) => { if (at) storageSet(`list_reset_${type}_${key}`, at); else if (at === null) storageRemove(`list_reset_${type}_${key}`); }); // (cleared elsewhere: cleared here too, never brought back)
             if (Array.isArray(itemData.hidden)) storageSet(`hidden_users_${key}`, JSON.stringify(itemData.hidden)); // (removed from list 3 with ✕)

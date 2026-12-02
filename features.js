@@ -1042,8 +1042,8 @@
       const count = c ? c.lost.length + c.gained.length + c.stopped.length + c.started.length : 0;
       // (no changes at all: nothing to download — it saved a file of just its heading)
       const kind = entry.files ? 'full folder · zip' : (c && count ? `${plural(count, 'change')} · csv` : c ? 'no changes' : 'no changes saved');
-      return `<button class="export-option saved-import" data-import="${entry.n}" data-row-key="${esc(key)}|${entry.n}"${!entry.files && !count ? ' disabled' : ''}>
-          <span class="export-label">import ${entry.n}<span class="saved-import-date">${esc(longDate(entry.date))}</span></span>
+      return `<button class="export-option saved-import" data-import="${esc(String(entry.n))}" data-row-key="${esc(key)}|${esc(String(entry.n))}"${!entry.files && !count ? ' disabled' : ''}>
+          <span class="export-label">import ${esc(fmtNum(entry.n))}<span class="saved-import-date">${esc(longDate(entry.date))}</span></span>
           <span class="export-count">${esc(kind)}</span>
         </button>`;
     }).join('');
@@ -1216,14 +1216,15 @@
   async function findDriveExports() {
     const found = [];
     const names = new Set();
-    (await driveList(`${FOLDER} and name contains 'instagram'`)).forEach(f => {
+    // (only your own: a folder or zip someone else shared with you is never imported as yours)
+    (await driveList(`${FOLDER} and name contains 'instagram' and 'me' in owners`)).forEach(f => {
       const m = EXPORT_FOLDER.exec(f.name);
       // The same export is sometimes there twice.
       if (!m || names.has(f.name)) return;
       names.add(f.name);
       found.push({ id: f.id, name: f.name, who: m[1].toLowerCase(), at: Date.parse(f.createdTime), zip: false });
     });
-    const zips = await driveList("(mimeType='application/zip' or mimeType='application/x-zip-compressed')");
+    const zips = await driveList("(mimeType='application/zip' or mimeType='application/x-zip-compressed') and 'me' in owners");
     const folders = new Map();
     for (const id of [...new Set(zips.flatMap(z => z.parents || []))].slice(0, 25)) {
       try { folders.set(id, (await driveGet(`/${id}`, { fields: 'name' })).name || ''); } catch (e) { if (e.cancelled || !driveToken) throw e; folders.set(id, ''); } // (a sign-in run out: said, not "no new exports")
