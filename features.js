@@ -3687,6 +3687,10 @@
     lists.pending = before.filter(u => !pick.has(u.username));
     writeExtraLists(acc, lists);
     saveCurrentAccountData();
+    // (a request that's in list 1 as well — accepted between the export's snapshots, typed in by hand: it leaves list 3
+    // too, as a star there does)
+    const inList1 = new Set((state.following || []).map(u => u.username));
+    if (users.some(u => inList1.has(u.username)) && typeof calculateUnfollowers === 'function') calculateUnfollowers({ animate: true });
     const done = () => {
       if (kind === 'star') updateStarredUI(users[0].username); else updateUnfollowedUI(users[0].username);
       if ((state.selectedAccountUsername || '') !== (acc || '')) return;

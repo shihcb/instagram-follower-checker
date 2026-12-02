@@ -3411,6 +3411,8 @@ function loadAccountData(username, animate = false, animateResults = false, { re
     state.selectedAccountUsername = username;
     storageSet('selected_instagram_account', username);
     storageSet('last_active_instagram_account', username);
+    // (the account to come back to after the demo: the last real one picked — not only the one before it started)
+    if (username.toLowerCase() !== DEMO_ID) storageSet('demo_was_selected', username);
     const acc = username.toLowerCase();
 
     // Load account-specific following and followers lists
@@ -4000,6 +4002,8 @@ function deleteAccountFromModal() {
   state.editingAccountKey = null;
   const deletedAccount = state.instagramAccounts[index];
   const acc = deletedAccount.originalUsername.toLowerCase();
+  // (never the account to come back to after the demo once it's gone)
+  if (String(storageGet('demo_was_selected') || '').toLowerCase() === acc) storageRemove('demo_was_selected');
   const chipEl = elements.accountChipsList
     ? elements.accountChipsList.querySelector(`.account-chip[data-account-name="${CSS.escape(acc)}"]`)
     : null;
