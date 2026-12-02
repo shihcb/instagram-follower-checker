@@ -2923,8 +2923,13 @@ function readFileText(file) {
 // Instagram sends the export as a .zip. It's opened right here: only the
 // files the app reads are taken out of it, each read on its own from the
 // zip (an export with photos can be huge — it's never loaded whole).
-const ZIP_WANTED = (name) => /^following\.(html|json)$/.test(name) || /^followers(_\d+)?\.(html|json)$/.test(name)
-  || /^personal_information\.json$/.test(name) || UNFOLLOWED_FILE.test(name) || !!extraListKind(name);
+// (the names a list is taken under on its own too — "following (1).json",
+// "followers.txt": a saved import keeps the names it was picked under, and
+// its zip, uploaded again, dropped them and said its lists couldn't be found)
+const LIST_NAME = /^follow(ing|ers)(_\d+)?( ?\(\d+\))?\.(html|txt|json)$/;
+// (an export downloaded as html has its profile file as html too)
+const isInfoFile = (name) => /^personal_information\.(json|html)$/.test(String(name).toLowerCase());
+const ZIP_WANTED = (name) => LIST_NAME.test(name) || isInfoFile(name) || UNFOLLOWED_FILE.test(name) || !!extraListKind(name);
 async function unzipImportFiles(zip) {
   const size = zip.size;
   const read = async (start, len) => new DataView(await zip.slice(start, start + len).arrayBuffer());
@@ -2993,7 +2998,18 @@ async function usernameFromPersonalInfo(file) {
       if (o.Username && typeof o.Username.value === 'string' && o.Username.value.trim()) { found = o.Username.value.trim(); return; }
       Object.values(o).forEach(scan);
     };
-    scan(JSON.parse(await readFileText(file)));
+    const text = await readFileText(file);
+    if (/\.html$/i.test(file.name)) {
+      // (its "Username" cell: the name after it in the same cell, else the next one)
+      const doc = new DOMParser().parseFromString(text, 'text/html');
+      for (const el of doc.body ? doc.body.querySelectorAll('*') : []) {
+        const first = el.firstChild;
+        if (!first || first.nodeType !== 3 || first.textContent.trim().toLowerCase() !== 'username') continue;
+        const rest = el.textContent.trim().slice(first.textContent.trim().length).trim()
+          || (el.nextElementSibling ? el.nextElementSibling.textContent.trim() : '');
+        if (rest) { found = rest.split(/\s+/)[0]; break; }
+      }
+    } else scan(JSON.parse(text));
     return accountNameFromFile(found);
   } catch (e) {
     return null;
@@ -3079,7 +3095,7 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
     for (const zip of zips) {
       try { const got = await unzipImportFiles(zip); if (got.nested) nested = true; inner = inner.concat(got); } catch (err) { console.error('Could not read zip:', err); }
     }
-    const infos = inner.filter(f => f.name.toLowerCase() === 'personal_information.json');
+    const infos = inner.filter(f => isInfoFile(f.name));
     const info = infos[0];
     // (exports of different accounts picked together: their lists were
     // put together into the first one's)
@@ -3101,7 +3117,7 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
   // profile file too — only a zip's was read, and "which account is this?"
   // came up with the one on screen filled in)
   if (!knownUsername) {
-    const info = Array.from(files).find(f => f.name.toLowerCase() === 'personal_information.json');
+    const info = Array.from(files).find(f => isInfoFile(f.name));
     if (info) { knownUsername = (await usernameFromPersonalInfo(info)) || null; infoFile = info; }
   }
 

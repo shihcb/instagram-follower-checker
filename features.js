@@ -678,7 +678,7 @@
     // (its account named in it, as instagram's own profile file does: single
     // files' zip uploaded again asked "which account is this?" with the one
     // on screen filled in, and went into it)
-    if (key !== '_global_' && !files.some(f => f.name.toLowerCase() === 'personal_information.json')) {
+    if (key !== '_global_' && !files.some(f => isInfoFile(f.name))) {
       const info = JSON.stringify({ profile_user: [{ string_map_data: { Username: { value: key } } }] });
       stored.push({ name: whole ? 'export/personal_information.json' : 'personal_information.json', data: new TextEncoder().encode(info).buffer });
     }
@@ -1226,7 +1226,7 @@
   // Whose a zip is, from its profile file.
   async function peekExport(zip) {
     try {
-      const info = (await unzipImportFiles(zip)).find(f => f.name.toLowerCase() === 'personal_information.json');
+      const info = (await unzipImportFiles(zip)).find(f => isInfoFile(f.name));
       return { who: info ? await usernameFromPersonalInfo(info) : null };
     } catch (e) {
       return { who: null };
