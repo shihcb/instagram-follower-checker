@@ -402,6 +402,11 @@
     ['#list-starred .unfollow-starred-btn', 'unfollowed'],
     ['#list-starred .remove-unfollowed-btn', 'moved back to list 3'],
   ];
+  // (while an import runs, list 3 still shows the account before it for a moment: a star or unfollow tapped there went
+  // to the account being imported — none until its own rows are in)
+  document.addEventListener('click', (e) => {
+    if (typeof importsRunning !== 'undefined' && importsRunning > 0 && e.target.closest('#list-unfollowers .user-row') && !e.target.closest('a[href]')) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
   document.addEventListener('click', (e) => {
     if (e.target.closest('.row-select-bar')) return;
     // A tap that only closes an open menu does nothing to the row under it
@@ -463,7 +468,10 @@
       if (ta.value.trim() === '' && !(state[kind] || []).length) return;
       const entry = { snap: { acc: accKey(), cleared: kind, list: state[kind].slice() }, message: `${label} cleared` };
       // After the text has faded out (smoothClearTextarea, ROW_MOTION_MS).
+      // (an undo tapped meanwhile waits for this step — it undid the one before: offersPending)
+      offersPending++;
       setTimeout(() => {
+        offersPending--;
         // (only once it really was cleared: another account picked while it
         // faded stops the clear, and "list cleared · undo" showed all the same)
         if (accKey() !== entry.snap.acc || state[kind].length) return;
@@ -1922,6 +1930,7 @@
   }, true);
   function bulkAction(kind) {
     if (kind === 'cancel' || selected.size === 0) { setSelectMode(false); return; }
+    if (typeof importsRunning !== 'undefined' && importsRunning > 0) { showToast('wait for the import to finish'); return; }
     if (selectOnPending()) {
       const names = [...selected];
       setSelectMode(false);

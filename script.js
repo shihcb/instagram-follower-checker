@@ -5726,8 +5726,10 @@ function clearDemoData() {
     ['following', 'followers', 'unfollowed', 'starred', 'hidden'].forEach(type => storageRemove(`${type}_users_${id}`));
     ['import_date_', 'import_at_', 'import_history_', 'import_diff_', 'import_log_', 'extra_lists_', 'list_reset_unfollowed_', 'list_reset_starred_'].forEach(prefix => storageRemove(`${prefix}${id}`));
   });
+  // (the account picked before the demo comes back — removed, nothing was picked after a reload)
+  const was = storageGet('demo_was_selected');
   ['last_active_instagram_account', 'selected_instagram_account'].forEach(key => {
-    if (storageGet(key) === DEMO_ID) storageRemove(key);
+    if (storageGet(key) === DEMO_ID) { if (was) storageSet(key, was); else storageRemove(key); }
   });
 }
 
@@ -5790,6 +5792,7 @@ function startDemo() {
   normalizeInstagramAccounts();
   if (state.selectedAccountUsername && state.selectedAccountUsername.toLowerCase() !== DEMO_ID) {
     saveCurrentAccountData();
+    storageSet('demo_was_selected', state.selectedAccountUsername);
   }
   seedDemoData();
   // (the earlier try's undo steps put its lists back over the fresh demo)
@@ -9187,7 +9190,8 @@ async function pushToCloudNow() {
     const metaHeader = {
       __meta: true,
       instagram_accounts: (state.instagramAccounts || []).filter(acc => !isDemoAccount(acc)),
-      selected_account: (state.selectedAccountUsername && state.selectedAccountUsername.toLowerCase() !== DEMO_ID) ? state.selectedAccountUsername : null,
+      // (the demo on screen: the account picked before it — null left every device with none picked)
+      selected_account: (state.selectedAccountUsername && state.selectedAccountUsername.toLowerCase() !== DEMO_ID) ? state.selectedAccountUsername : (storageGet('demo_was_selected') || null),
       accounts_data: accountDataMap,
       // This user's settings travel too (nothing is kept on the device).
       prefs: Object.fromEntries(CLOUD_PREFS.map(k => [k, storageGet(k)])) // (a removed one as null, so other devices remove it too)
