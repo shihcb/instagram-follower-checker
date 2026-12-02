@@ -2667,8 +2667,9 @@ const handleFollowingInput = debounce(function() {
   calculateUnfollowers({ animate: true, matchRenames: true });
 }, 250);
 
-// Text typed into list 1 or 2 still waiting out its 250ms counts now: a
-// cloud copy landing in that wait wrote over it (checked before one does)
+// Text typed into list 1 or 2 still waiting out its 250ms counts now, into
+// the account it was typed for: a cloud copy landing in that wait wrote over
+// it, and picking another account straight after typing lost it
 function flushListInputs() {
   try { handleFollowingInput.flush(); handleFollowersInput.flush(); } catch (e) {}
 }
@@ -3466,12 +3467,6 @@ function rememberNoAccountSelected() {
   storageSet('last_active_instagram_account', '');
 }
 
-// What's been typed in list 1 / 2 and is still waiting to be read: read
-// now, into the account it was typed for (picked another account straight
-// after typing, it was lost).
-function flushListInputs() {
-  try { handleFollowingInput.flush(); handleFollowersInput.flush(); } catch (e) {}
-}
 function selectAccount(username) {
   if (accountsBusy()) { sayAccountsBusy(); return; }
   flushListInputs();
@@ -3867,6 +3862,7 @@ function applyAccountFromModal(username, index, key = null) {
       state.instagramAccounts.push(newAcc);
     }
     // Auto-select newly added account!
+    flushListInputs(); // (typed text still waiting out its 250ms is the old account's, saved under its name first)
     state.selectedAccountUsername = username;
     storageSet('selected_instagram_account', username);
     loadAccountData(username, true, true); // its new chip fades in; switching to it animates list 3, like selecting its chip
@@ -3974,6 +3970,7 @@ function deleteAccountFromModal() {
     : null;
 
   const performDelete = () => {
+    flushListInputs(); // (typed text still waiting out its 250ms saved where it belongs before the selection changes)
     if (isDemoAccount(deletedAccount)) clearDemoData(); // nothing of the demo is kept
     // Its undo steps go with it (undo put its deleted lists back)
     if (window.igFeatures && window.igFeatures.dropUndo) window.igFeatures.dropUndo(acc);
@@ -4008,7 +4005,10 @@ function deleteAccountFromModal() {
     state.unfollowed = (state.unfollowed || []).filter(u => !u.account || u.account.toLowerCase() !== acc);
 
     // 3. Remove account from accounts registry
-    const at = state.instagramAccounts.indexOf(deletedAccount);
+    // (found by its name: a cloud refresh landing in the moment before this
+    // ran put new account objects in the list, and the old one wasn't found —
+    // its chip stayed while everything under it was wiped)
+    const at = state.instagramAccounts.findIndex(a => a === deletedAccount || (a.originalUsername || '').toLowerCase() === acc);
     if (at >= 0) state.instagramAccounts.splice(at, 1);
     saveAccountsList();
 
@@ -8839,6 +8839,7 @@ async function pullFromCloudNow(uploadLocalFirst, stillWanted) {
             if (itemData.importDate) storageSet(`import_date_${key}`, itemData.importDate);
             else if (itemData.importDate === null) storageRemove(`import_date_${key}`); // (cleared on another device: an old one here came back)
             if (itemData.importAt) storageSet(`import_at_${key}`, itemData.importAt);
+            else if (itemData.importAt === null) storageRemove(`import_at_${key}`); // (cleared on another device — an account deleted there: an old one kept here came back on this device's next upload, and google drive's sync then passed over a real export)
             if (itemData.history) storageSet(`import_history_${key}`, JSON.stringify(itemData.history));
             if (itemData.diff) storageSet(`import_diff_${key}`, JSON.stringify(itemData.diff));
             else if (itemData.diff === null) storageRemove(`import_diff_${key}`);
@@ -8847,7 +8848,7 @@ async function pullFromCloudNow(uploadLocalFirst, stillWanted) {
             // that imported them.
             if (Array.isArray(itemData.imports)) storageSet(`import_log_${key}`, JSON.stringify(itemData.imports));
             if (itemData.extras) writeExtraLists(key, itemData.extras);
-            if (itemData.resets) Object.entries(itemData.resets).forEach(([type, at]) => { if (at) storageSet(`list_reset_${type}_${key}`, at); });
+            if (itemData.resets) Object.entries(itemData.resets).forEach(([type, at]) => { if (at) storageSet(`list_reset_${type}_${key}`, at); else if (at === null) storageRemove(`list_reset_${type}_${key}`); }); // (cleared elsewhere: cleared here too, never brought back)
             if (Array.isArray(itemData.hidden)) storageSet(`hidden_users_${key}`, JSON.stringify(itemData.hidden)); // (removed from list 3 with ✕)
           });
         }
