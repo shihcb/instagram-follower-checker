@@ -3319,6 +3319,12 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
     const wholeExport = isFolderUpload && mainFiles.length > 0 && !anyPartial;
     if (wholeExport) EXTRA_LIST_KINDS.forEach(kind => { lists[kind] = unreadableKinds.has(kind) && !found[kind] ? savedExtras[kind] || [] : []; });
     Object.keys(found).forEach(kind => { lists[kind] = deduplicateEntries([...(anyPartial ? lists[kind] || [] : []), ...found[kind]]).map(cleanExtraEntry); });
+    // (a request starred or unfollowed from pending that the new pending list no longer has — accepted or withdrawn: it
+    // goes back to list 3 as any, never into pending again)
+    if (!anyPartial && (found.pending || wholeExport)) {
+      const still = new Set((lists.pending || []).map(u => u.username));
+      [state.starred, state.unfollowed].forEach(list => (list || []).forEach(u => { if (u && u.fromPending && !still.has(u.username)) delete u.fromPending; }));
+    }
     const extrasChanged = extraFiles.length > 0 || wholeExport;
     // Pending requests already starred or unfollowed stay out (they came back on every import)
     if (lists.pending) {
@@ -5824,6 +5830,8 @@ function returnToPending(userObj) {
   const lists = readExtraLists(acc);
   const pending = Array.isArray(lists.pending) ? lists.pending : [];
   if (pending.some(u => u.username === userObj.username)) return;
+  // (one you follow now — the request accepted: never a pending request again)
+  if ((state.following || []).some(u => u.username === userObj.username)) return;
   const { fromPending, account, ...entry } = userObj;
   lists.pending = [entry, ...pending];
   writeExtraLists(acc, lists);
