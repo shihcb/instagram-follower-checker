@@ -2068,23 +2068,30 @@
   // looked broken. One gate for every switcher here (list 3's views, the
   // tabs inside them, the phone's lists).
   function queueSwitch(gate, run) { gated('view', run); }
-  // A tab switches the moment a finger (or the mouse) comes down on it, not
-  // when it lifts — the lift's click came a tap's length later, with nothing
-  // moving meanwhile (the owner's, Nov 27, 2026: "still laggy", "nothing
-  // moves at first"). The click that follows is dropped. A bar that scrolls
-  // sideways still waits for the click on a touch screen, so a swipe along
-  // it never switches. (Keys still click as before.)
-  let downTab = null, downAt = 0;
+  // A tab switches the moment the mouse comes down on it, not when it lifts
+  // (the owner's, Nov 27, 2026: "still laggy", "nothing moves at first"). A
+  // finger: at once on a tap too — as it lifts, or 90ms after it came down if
+  // it's still holding still — but never a finger that came down on the bar
+  // to scroll the page (or the bar) on: one that moves past 8px, or that the
+  // browser takes for a scroll, switches nothing (switched at its touch, a
+  // scroll started over a tab bar changed tabs). The click that follows a
+  // switch is dropped; keys click as before.
+  let downTab = null, downAt = 0, held = null;
+  const commit = (tab) => { held = null; downTab = tab; downAt = performance.now(); tab.click(); downTab = tab; downAt = performance.now(); };
+  const letGo = () => { if (held) { clearTimeout(held.timer); held = null; } };
   document.addEventListener('pointerdown', (e) => {
+    letGo();
     if (!e.isPrimary || e.button !== 0) return;
     const tab = e.target.closest && e.target.closest('.insights-tab');
     if (!tab || tab.disabled) return;
-    const nav = tab.parentElement;
-    if (e.pointerType !== 'mouse' && nav && nav.scrollWidth > nav.clientWidth + 1) return;
-    downTab = tab; downAt = performance.now();
-    tab.click();
-    downTab = tab; downAt = performance.now();
+    if (e.pointerType === 'mouse') { commit(tab); return; }
+    held = { tab, x: e.clientX, y: e.clientY, id: e.pointerId, timer: setTimeout(() => { if (held && held.tab === tab && tab.isConnected) commit(tab); }, 90) };
   }, true);
+  document.addEventListener('pointermove', (e) => {
+    if (held && e.pointerId === held.id && Math.hypot(e.clientX - held.x, e.clientY - held.y) > 8) letGo();
+  }, true);
+  document.addEventListener('pointerup', (e) => { if (held && e.pointerId === held.id && held.tab.isConnected) commit(held.tab); }, true);
+  document.addEventListener('pointercancel', letGo, true);
   document.addEventListener('click', (e) => {
     if (!downTab || !e.isTrusted) return;
     const tab = e.target.closest && e.target.closest('.insights-tab');
@@ -2476,7 +2483,6 @@
   function rollDate(span, a, z) {
     const mon = span.querySelector('.tl-mon'), day = span.querySelector('.tl-day');
     if (!mon || !day || !Number.isFinite(a) || !Number.isFinite(z)) return;
-    const token = (span._roll = {});
     const m = monthOf(z), d0 = new Date(a).getDate(), d1 = new Date(z).getDate();
     const yr = span.querySelector('.tl-yr');
     if (yr && yr.textContent !== yearOf(z)) {
@@ -2485,15 +2491,23 @@
       else if (!yr.textContent) { yr.textContent = yearOf(z); fadeEmptyIn(yr); }
       else swapText(yr, yearOf(z), { resize: true });
     }
-    if (!canAnimate(span) || (shortDate(a) === shortDate(z) && yearOf(a) === yearOf(z))) { mon.textContent = m; day.textContent = String(d1); return; }
+    // (a roll still under way — the timeline drawn again within its 450ms,
+    // accounts switched quickly — is taken over, never left running: its
+    // count carried on and ended on the day it was heading for, the wrong
+    // one, and its month stayed clipped to the width it was easing through)
+    if (!canAnimate(span) || (shortDate(a) === shortDate(z) && yearOf(a) === yearOf(z))) {
+      if (mon.textContent !== m) { if (mon._swapWidth) { mon._swapWidth.cancel(); mon._swapWidth = null; } mon.textContent = m; }
+      countTo(day, readNum(day.textContent) || d1, d1, String); // (one counting carries on from where it is to this day; else it's set)
+      return;
+    }
     mon.textContent = monthOf(a);
-    day.textContent = String(d0);
+    if (!day._count) day.textContent = String(d0);
     // (both dates alike — the month's box easing to the new word's width as
     // it fades across, the day moving with it — the last one, against the
     // right edge, mirrored: put straight in place, its new month ran over
     // the old one still fading, "novembetober": the owner's, Nov 30, 2026)
     swapText(mon, m, { resize: true });
-    if (d0 === d1) { day.textContent = String(d1); return; }
+    if (d0 === d1) { countTo(day, d0, d1, String); return; }
     // (counted as every number is — countTo — its box easing as it gains or
     // loses a figure: counting by hand, "10" turning to "9" dropped a figure
     // in one frame, and the last date, pinned to the right edge, jumped its

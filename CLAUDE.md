@@ -88,9 +88,11 @@ sideways push (slideSub / TAB_MOTION; the pane leaving dims to 35% — on a
 touch screen it doesn't dim, transform only: PUSH_DIM, the owner's, Nov 27,
 2026: "it feels low fps on mobile but fast on mac" — and a tab bar is masked
 only while it has an edge to fade), the area easing to the new pane's
-height (easeBoxHeight) — a tab switches the moment a finger comes down on
-it (pointerdown; a bar that scrolls sideways waits for the tap on a touch
-screen), and a tap during a push never waits: it takes over at once
+height (easeBoxHeight) — a tab switches the moment the mouse comes down on
+it, and a finger at once on a tap — as it lifts, or 90ms after it came down
+while it holds still — but never one that came down on the bar to scroll:
+moving past 8px or taken for a scroll, it switches nothing (Dec 2, 2026), and
+a tap during a push never waits: it takes over at once
 (gated, SWITCH_WAIT 0; the owner's, Nov 27, 2026: "still laggy" — quick taps
 stuck, nothing moving at first) — no swipe between the phone's
 lists (taken out, Nov 15, 2026) — and a push taking over starts at the speed
@@ -101,7 +103,9 @@ fades across — the old words out where they were, the new in (swapText;
 words by their colour, never by opacity (Safari drew an opacity fade on a
 layer snapped to whole pixels and put it back after: the stats timeline's
 "october" snapped into place after changing from "november" — the owner's,
-Nov 30, 2026; inkOf / crossIn); the timeline's two dates roll alike, the
+Nov 30, 2026; inkOf / crossIn — bare words only: a button or pill fades as
+a whole box; the fade runs to the words' live colour, both ends given where
+a browser won't take that); the timeline's two dates roll alike, the
 month's box easing to the new word's width (the last one mirrored, against
 the right edge), each day counted as every number is (countTo — its box
 easing as it gains or loses a figure: counted by hand, "10" turning to "9"

@@ -4337,9 +4337,16 @@ function fadeIn(node) {
 // snapped into place after it changed from "november" (the owner's, Nov 30,
 // 2026). Anything with more than words in it (a badge, a check, a gradient's
 // clipped text) still fades as it did.
+const seen = (c) => { if (!c || c === 'transparent') return false; const a = /rgba?\(([^)]+)\)/.exec(c); if (!a) return true; const parts = a[1].split(/[\s,/]+/).filter(Boolean); return !(parts.length > 3 && parseFloat(parts[3]) === 0); };
 function inkOf(node) {
   if (!node || node.firstElementChild) return null;
   const cs = getComputedStyle(node);
+  // (only bare words: a button's or a pill's copy faded by its colour kept
+  // its whole box — its background, border, shadow — solid on top of the
+  // button for the fade, then gone in a frame. Anything with a box of its
+  // own fades as a whole, by opacity)
+  if (seen(cs.backgroundColor) || (cs.backgroundImage && cs.backgroundImage !== 'none') || (cs.boxShadow && cs.boxShadow !== 'none')) return null;
+  if (['Top', 'Right', 'Bottom', 'Left'].some(e => parseFloat(cs[`border${e}Width`]) > 0 && seen(cs[`border${e}Color`]) && cs[`border${e}Style`] !== 'none')) return null;
   const c = cs.color, fill = cs.webkitTextFillColor;
   if (fill && fill !== c && fill !== 'currentcolor') return null;
   const a = /rgba?\(([^)]+)\)/.exec(c);
@@ -4347,11 +4354,12 @@ function inkOf(node) {
   if (c === 'transparent') return null;
   return c;
 }
-// (every fade given both its ends: one given only its start — to follow a
-// colour changing meanwhile — isn't taken by every Safari; the call threw,
-// and the swap stopped before its width eased: the stats dates' new month
-// snapped in instead of gliding — the owner's, Dec 1, 2026. And whatever a
-// fade does, it never stops the rest of a swap: on any error, opacity)
+// (the colour fade runs to the words' own colour as it is each frame — a
+// colour changing meanwhile, light / dark, a button dimming at work, is
+// followed, never landed on stale then snapped; where a browser won't take a
+// fade given only its start, both its ends; on any error, opacity — a fade
+// never stops the rest of a swap. Safari's engine, 26, takes it: tested
+// Dec 2, 2026)
 function safeAnimate(node, frames, opts, fallback) {
   try { return node.animate(frames, opts); } catch (e) { try { return node.animate(fallback, opts); } catch (e2) { return null; } }
 }
@@ -4370,7 +4378,8 @@ function crossIn(node) {
   const ink = inkOf(node);
   const fade = [{ opacity: 0 }, { opacity: 1 }];
   if (ink) {
-    const an = safeAnimate(node, [{ color: 'transparent' }, { color: ink }], { ...MOTION, fill: 'backwards' }, fade);
+    let an = null;
+    try { an = node.animate([{ color: 'transparent', offset: 0 }], { ...MOTION, fill: 'backwards' }); } catch (e) { an = safeAnimate(node, [{ color: 'transparent' }, { color: ink }], { ...MOTION, fill: 'backwards' }, fade); }
     if (an) { node._inkFade = an; an.finished.then(() => { if (node._inkFade === an) node._inkFade = null; }, () => {}); }
     return an;
   }
@@ -4385,8 +4394,9 @@ function crossIn(node) {
 // offsetHeight, which are whole pixels: unscaled, that read 24.47px words as
 // a 0.98 scale, eased their box to a whole 24px and snapped it the last
 // half pixel when the ease ended — the stats dates' day jumped as the month
-// landed (Dec 1, 2026). Near 1 it's 1.
-const layoutScale = (drawn, laid) => { const k = laid ? drawn / laid : 1; return Math.abs(k - 1) < 0.05 ? 1 : k; };
+// landed (Dec 1, 2026). Within that rounding it's 1; beyond it — a window
+// opening from 95% — the true scale.
+const layoutScale = (drawn, laid) => (!laid || Math.abs(drawn - laid) < 0.51 ? 1 : drawn / laid); // (within offsetWidth's own rounding: unscaled; a window coming in from 95% is scaled)
 function swapText(el, text, { resize = false } = {}) {
   if (!el) return;
   // (asked while it's out of the page for a moment — a list putting its rows
@@ -4585,7 +4595,13 @@ function dimAtWork(btn, busy) {
   if (busy) {
     if (btn._workDim) return;
     btn._workDim = { was: btn.style.color };
-    btn.style.color = `color-mix(in srgb, ${getComputedStyle(btn).color} 80%, transparent)`;
+    // (its own colour as it lands — words still fading in read half
+    // transparent, and the dim kept that for as long as it worked)
+    const fading = btn._inkFade, at = fading ? fading.currentTime : null;
+    if (fading) { try { fading.currentTime = fading.effect.getComputedTiming().endTime; } catch (e) {} }
+    const ink = getComputedStyle(btn).color;
+    if (fading) { try { fading.currentTime = at; } catch (e) {} }
+    btn.style.color = `color-mix(in srgb, ${ink} 80%, transparent)`;
   } else if (btn._workDim) {
     btn.style.color = btn._workDim.was;
     btn._workDim = null;
