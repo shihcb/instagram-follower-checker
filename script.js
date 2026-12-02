@@ -3019,6 +3019,8 @@ async function usernameFromPersonalInfo(file) {
 // The files of the import that just finished (features.js saves them).
 let lastImportFiles = [];
 let lastImportWhole = false;
+// (which lists this import had: a list that really dropped to 0 told apart from one not in it)
+let lastImportSides = null;
 
 // The accounts you unfollowed lately (sent with an export that covers a
 // date range: they come off list 1 when it isn't sent whole).
@@ -3320,6 +3322,7 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
       calculateUnfollowers({ animate: true });
       // Restart the weekly reset reminder from this fresh import.
       lastImportFiles = validFilesToProcess.map(item => item.file).concat(infoFile ? [infoFile] : []); // kept by features.js (saved imports)
+      lastImportSides = { following: importedFollowing, followers: importedFollowers };
       lastImportWhole = wholeExport; // (its saved zip is a whole export again when uploaded)
       recordImportDate(state.selectedAccountUsername);
       saveCurrentAccountData();

@@ -564,14 +564,24 @@
     const following = state.following.map(u => u.username);
     const followers = state.followers.map(u => u.username);
     const unfollowers = state.unfollowers.length;
+    // (a list this import had, or one kept from an earlier one; one never in any import is empty and not a 0)
+    const lastSides = typeof lastImportSides !== 'undefined' ? lastImportSides : null;
+    const has = (h, k, list) => (h[`has${k}`] !== undefined ? !!h[`has${k}`] : (list || []).length > 0);
+    // (a list not in this import is kept as it was: had, when the one before had it — a real 0 stays a 0)
+    const sides = {
+      F: !!((lastSides && lastSides.following) || following.length || (prev && has(prev, 'F', prev.followingList))),
+      R: !!((lastSides && lastSides.followers) || followers.length || (prev && has(prev, 'R', prev.followersList))),
+    };
     let diff = null;
     if (prev && prev.followingList) {
       const pf = new Set(prev.followingList), pr = new Set(prev.followersList);
       const nf = new Set(following), nr = new Set(followers);
       // A side is only compared when both imports had it (only following.json,
-      // then only followers.json: every follower was "new")
-      const hadF = prev.followingList.length > 0 && following.length > 0;
-      const hadR = (prev.followersList || []).length > 0 && followers.length > 0;
+      // then only followers.json: every follower was "new") — by what was in
+      // them, not by a count above 0: a list that really dropped to 0 (every
+      // follower gone) said "no changes since your last import"
+      const hadF = has(prev, 'F', prev.followingList) && sides.F;
+      const hadR = has(prev, 'R', prev.followersList) && sides.R;
       diff = {
         date: now(),
         since: prev.date,
@@ -592,7 +602,7 @@
     // Full lists only for the latest import (for the next comparison);
     // counts for the trend.
     history.forEach(h => { delete h.followingList; delete h.followersList; });
-    history.push({ date: now(), following: following.length, followers: followers.length, unfollowers, followingList: following, followersList: followers });
+    history.push({ date: now(), following: following.length, followers: followers.length, unfollowers, followingList: following, followersList: followers, hasF: sides.F, hasR: sides.R });
     writeJSON(`import_history_${key}`, history.slice(-24));
     safe(() => {
       const saving = saveImport(key, diff).catch(err => console.error('[features] saved imports failed:', err))
@@ -2532,7 +2542,8 @@
     // Real as soon as there's data: each import, and now (if the lists have
     // changed since). With one point only, it's drawn as a flat line.
     const nowA = state.following.length, nowB = state.followers.length;
-    const real = nowA > 0 || nowB > 0;
+    // (cleared lists keep their real history — the made-up example drew over it)
+    const real = hist.length > 0 || nowA > 0 || nowB > 0;
     let pts;
     let single = false;
     if (real) {
@@ -2541,21 +2552,26 @@
       // same import), which drew the line doubling back and off the left
       // edge.
       const byDate = new Map();
-      hist.forEach(h => byDate.set(h.date, { t: h.date, a: h.following, b: h.followers }));
+      // (a side an import didn't have: null, filled from its neighbours below — a 0 it had is a real 0)
+      hist.forEach(h => byDate.set(h.date, { t: h.date, a: h.hasF === false ? null : h.following, b: h.hasR === false ? null : h.followers, known: h.hasF !== undefined }));
       pts = [...byDate.values()].sort((p, q) => p.t - q.t);
       // Now, as a point of its own — only with both lists in (one list
       // cleared, or only one imported, dropped its line to 0 and back).
       const lastH = pts[pts.length - 1];
-      if ((!lastH || (nowA > 0 && nowB > 0)) && (!lastH || lastH.a !== nowA || lastH.b !== nowB)) pts.push({ t: Date.now(), a: nowA, b: nowB, now: true });
+      const nowPt = { t: Date.now(), a: nowA || (lastH && lastH.a === null ? null : nowA), b: nowB || (lastH && lastH.b === null ? null : nowB), now: true };
+      const nowOk = nowA > 0 || nowB > 0 ? (!lastH || (lastH.known ? true : nowA > 0 && nowB > 0)) : !lastH;
+      if (nowOk && (!lastH || lastH.a !== nowPt.a || lastH.b !== nowPt.b)) pts.push(nowPt);
       // An import of one list only saved 0 for the other: that side wasn't
       // imported, it didn't drop to 0 — it keeps the count from the import
       // before (or after, for the first ones).
+      // (older imports didn't say which lists they had: there a 0 is taken as not imported, as before)
+      const gap = (p, k) => p[k] === null || (!p.known && !p.now && p[k] === 0);
       ['a', 'b'].forEach(k => {
-        if (!pts.some(p => p[k] > 0)) return;
+        if (pts.every(p => gap(p, k))) { pts.forEach(p => { p[k] = p[k] || 0; }); return; }
         let last = null;
-        pts.forEach(p => { if (p[k] > 0) last = p[k]; else if (last !== null) p[k] = last; });
+        pts.forEach(p => { if (!gap(p, k)) last = p[k]; else if (last !== null) p[k] = last; });
         let next = null;
-        for (let i = pts.length - 1; i >= 0; i--) { if (pts[i][k] > 0) next = pts[i][k]; else if (next !== null) pts[i][k] = next; }
+        for (let i = pts.length - 1; i >= 0; i--) { if (!gap(pts[i], k)) next = pts[i][k]; else if (next !== null) pts[i][k] = next; }
       });
       if (pts.length === 1) { single = true; pts = [{ ...pts[0], t: pts[0].t - DAY }, pts[0]]; }
     } else {
