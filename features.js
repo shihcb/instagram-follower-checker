@@ -706,7 +706,7 @@
       if (!currentUser || currentUser.id !== uid) return false; // (logged out meanwhile: kept for them, no "retry" on the logged-out screen)
       const why = cloudReason(err);
       // A google drive sync says it once, at the end.
-      if (driveSync) { driveSync.unsaved++; driveSync.why = why; return false; }
+      if (driveSync) { driveSync.unsaved++; driveSync.why = why; (driveSync.unsavedAt = driveSync.unsavedAt || []).push([key, date]); return false; }
       // (the retry finds the import again by its date: renumbered meanwhile —
       // the log merged with the cloud's — the old number overwrote another)
       showToast(`import’s files couldn’t be saved to the cloud${why ? ` (${why})` : ''}`, 'retry',
@@ -716,8 +716,11 @@
         }, { duration: 10000, work: true });
       return false;
     }
+    // (logged out meanwhile: the log here isn't theirs any more — its files kept here for them, so their next log-in puts
+    // them up again and marks the import as having them: dropped first, the zip sat in the cloud with its import saying
+    // it had none, for good)
+    if (!currentUser || currentUser.id !== uid) { await keepOnDevice(key, n, stored, uid).catch(() => {}); return true; }
     await dropFromDevice(key, n).catch(() => {});
-    if (!currentUser || currentUser.id !== uid) return true; // (logged out meanwhile: the log here isn't theirs any more)
     // The import before this one is no longer the latest: unless it was a
     // full save, it keeps just its changes.
     const before0 = readJSON(logKey(key), []).find(x => x.n === n - 1);
@@ -1348,7 +1351,15 @@
       if (unsaved) {
         // Kept on this device; they go up the next time the app opens.
         showToast(`${plural(imported, 'export')} from google drive · ${unsaved === 1 ? 'one import’s files' : `${fmtNum(unsaved)} imports’ files`} couldn’t be saved to the cloud${why ? ` (${why})` : ''}`,
-          'retry', () => moveLocalFilesToCloud(), { duration: 10000, work: true }); // (a check after "retry", or the X — never "files saved")
+          'retry', async () => {
+            // (a check only once each of them is up — files never kept here, the device full or its storage closed, can't
+            // go up: the check said they were saved when they were nowhere; an in-between one keeps just its changes)
+            const ok = await moveLocalFilesToCloud();
+            return ok !== false && (sync.unsavedAt || []).every(([key, date]) => {
+              const log = readJSON(logKey(key), []); const e = log.find(x => x.date === date);
+              return !e || e.files || (!isFullSave(e.n) && log.some(x => x.n > e.n));
+            });
+          }, { duration: 10000, work: true }); // (a check after "retry", or the X — never "files saved")
       } else {
         // (what it did, on the button for a few seconds — the dashboard's
         // "3 pages updated"; the changes, when there are some, with "view")
