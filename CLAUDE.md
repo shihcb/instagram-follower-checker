@@ -49,7 +49,10 @@ motion, wording style. Never leave one updated and the other behind.
   (the dashboard's are the page grey); and the phone's lists
   have no sideways swipe here — the owner took it out, Nov 15, 2026 ("i think
   its making tapping on tab views in the switcher laggy and slow"): tabs are
-  tapped only. Nothing else differs.
+  tapped only. And there's no message bar (toast) at the bottom here — the
+  owner took it out, Dec 5, 2026 ("remove the notification toast on the
+  bottom for igr only"): `showToast` does nothing (`NO_TOAST`), undo stays
+  on the undo button; the dashboard keeps its bar. Nothing else differs.
 - These notes are kept in step with the dashboard's own CLAUDE.md.
 
 ## "The list 3 slide" — the app's standard motion

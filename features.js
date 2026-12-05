@@ -96,12 +96,16 @@
   // ---------- toast (undo, messages) ----------
   let toastEl = null;
   let toastTimer = null;
+  const NO_TOAST = true;
   // A toast already up keeps its place: its words fade across to the new
   // ones (swapText — the bar easing to their width) and its button slides
   // in or out beside them (slideSlot), instead of the bar being rewritten.
   let toastAction = null;
   let toastWork = false; // (its action works where it is: spins, then a check or the X)
   function showToast(message, action, onAction, { tone = '', duration = 6000, work = false } = {}) {
+    // (no bar at the bottom in this app — the owner's, Dec 5, 2026: "remove the notification toast on the bottom for igr
+    // only"; the dashboard keeps its. Undo stays on the undo button)
+    if (NO_TOAST) return;
     if (!toastEl) {
       toastEl = document.createElement('div');
       toastEl.className = 'feature-toast';
