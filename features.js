@@ -1576,7 +1576,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       const old = holder.firstElementChild;
       if (old && !first && canAnimate(holder) && holder.offsetParent) {
         const r = old.getBoundingClientRect(), hr = holder.getBoundingClientRect();
-        Object.assign(old.style, { position: 'absolute', right: `${hr.right - r.right}px`, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' });
+        Object.assign(old.style, { position: 'absolute', right: `${hr.right - r.right}px`, width: `${r.width}px`, boxSizing: 'border-box', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }); // (its own width: fading out where it was, never squeezed as the room eases)
         old.inert = true;
         old.dataset.leaving = '1';
         holder.appendChild(node);

@@ -145,7 +145,6 @@ html, body {
      "working"), in light and dark. */
   --accent: #23634a;
   --success-color: var(--accent);
-  --error-color: #0f172a;
   --warning-color: var(--warn);
   /* The dashboard's red and amber */
   --bad: #b3261e;
@@ -198,7 +197,6 @@ html, body {
   --btn-secondary-bg: #1f2522;
   --btn-secondary-hover: #1f2522;
   --btn-secondary-border: #29302d;
-  --error-color: #f8fafc;
 
   --glow-opacity: 0.18;
   
@@ -2759,7 +2757,7 @@ html.hide-shortcuts .account-chip-badge {
 
 
 .account-modal-input-group {
-  margin-bottom: 22px;
+  margin-bottom: 12px; /* (the dashboard's .modal-field) */
 }
 
 .account-modal-input-group label {
@@ -4240,7 +4238,7 @@ body:not(.auth-logged-out) #theme-toggle {
   border-radius: 8px;
   background-color: var(--btn-secondary-bg);
   border: 1px solid var(--card-border);
-  color: var(--error-color);
+  color: var(--warn); /* (what went wrong: the dashboard's --warn) */
   font-size: var(--fs-sm);
   text-transform: lowercase;
 }
@@ -6425,7 +6423,7 @@ html.is-logged-in body:not(.auth-logged-out) .auth-dropdown {
   height: 9px;
   border-radius: 50%;
   border: 2px solid var(--card-border);
-  border-top-color: var(--text-muted);
+  border-top-color: var(--text-main); /* (the dashboard's .spinner: --fg on --line) */
   animation: rows-more-spin 0.8s linear infinite; /* (the financial dashboard's spinner) */
 }
 @keyframes rows-more-spin {
