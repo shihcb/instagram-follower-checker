@@ -1936,7 +1936,7 @@ function renderUnfollowerRowHtml(user, index) {
         </a>
         <div class="user-details">
           <a href="${profileHref}" target="_blank" rel="noopener" class="user-link"><span class="glide-box"><span class="glide-inner">@${escapeHtml(user.originalUsername)}</span></span></a>
-          ${user.fullName ? `<span class="user-fullname"><span class="glide-inner">${escapeHtml(user.fullName)}</span></span>` : ''}
+          ${user.fullName ? `<span class="user-fullname"><span class="glide-inner" dir="auto">${escapeHtml(user.fullName)}</span></span>` : ''}
         </div>
       </div>
       <div class="user-meta">

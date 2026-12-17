@@ -6783,6 +6783,14 @@ html.booting .app-container {
 .user-fullname.glides {
   animation: glide-fade var(--glide-time, 6s) ease-in-out infinite alternate;
 }
+/* A name written right to left (Arabic, Hebrew) starts at its right end: it
+   rests there and glides the other way, its fade with it — it hid its first
+   word at rest */
+.user-fullname.glides > .glide-inner:dir(rtl),
+.user-fullname.glides:has(> .glide-inner:dir(rtl)) {
+  animation-direction: alternate-reverse;
+}
+.user-fullname.glides.glide-off > .glide-inner:dir(rtl) { transform: translateX(var(--glide, 0px)); }
 /* (off screen: still — measureGlide's watchGlide; back in view it starts
    over from its rest, which it pauses at first anyway. Stopped rather than
    paused: a paused glide kept a layer of its own for the screen to sort out

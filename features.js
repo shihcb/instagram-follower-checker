@@ -2434,7 +2434,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     return `<div class="user-row" data-username="${esc(u.username)}">
           <div class="user-info">
             <a href="${href}" target="_blank" rel="noopener" class="user-avatar-link" title="open instagram profile"><div class="user-avatar">${esc(name.substring(0, 2))}</div></a>
-            <div class="user-details"><a href="${href}" target="_blank" rel="noopener" class="user-link"><span class="glide-box"><span class="glide-inner">@${esc(name)}</span></span></a>${note ? `<span class="user-fullname"><span class="glide-inner">${esc(note)}</span></span>` : ''}</div>
+            <div class="user-details"><a href="${href}" target="_blank" rel="noopener" class="user-link"><span class="glide-box"><span class="glide-inner">@${esc(name)}</span></span></a>${note ? `<span class="user-fullname"><span class="glide-inner" dir="auto">${esc(note)}</span></span>` : ''}</div>
           </div>
           <div class="user-meta"><div class="user-row-actions">
             ${dismiss === 'pending' ? `<button class="action-star" aria-label="star" title="star">${STAR_ICON}</button><button class="action-delete" aria-label="unfollow" title="unfollow">${TRASH_ICON}</button>` : ''}
