@@ -315,7 +315,7 @@ function setTheme(theme) {
   if (document.readyState === 'complete' && root.getAttribute('data-theme') && root.getAttribute('data-theme') !== theme) {
     root.classList.add('theme-fade');
     clearTimeout(root._themeTimer);
-    root._themeTimer = setTimeout(() => root.classList.remove('theme-fade'), 500);
+    root._themeTimer = setTimeout(() => root.classList.remove('theme-fade'), 1000) // (a second: colours handed down from one that's still easing ease after it — a link in a row snapped once it ended at 500ms);
   }
   elements.html.setAttribute('data-theme', theme);
   document.querySelector('meta[name="color-scheme"]').setAttribute('content', theme);

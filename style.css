@@ -2745,7 +2745,7 @@ html.hide-shortcuts .account-chip-badge {
 .instructions-step-dots .dot {
   width: 7px;
   height: 7px;
-  border-radius: 50%;
+  border-radius: 2px; /* (a squircle as everything: nothing round but spinners and the timeline's points) */
   background-color: var(--card-border);
   transition: all 0.45s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
@@ -2753,7 +2753,7 @@ html.hide-shortcuts .account-chip-badge {
 
 .instructions-step-dots .dot.active {
   width: 18px;
-  border-radius: 10px;
+  border-radius: 2px;
   background-color: var(--text-main);
 }
 
@@ -6783,12 +6783,17 @@ html.booting .app-container {
 }
 
 /* Switching light / dark: every colour eases across on the list 3 slide
-   while it changes (the financial dashboard's theme-fade) — ones without
-   a transition of their own snapped. */
-:where(html.theme-fade) :where(*), :where(html.theme-fade) {
-  transition: background-color 0.45s cubic-bezier(0.4, 0, 0.2, 1), color 0.45s cubic-bezier(0.4, 0, 0.2, 1),
-    border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1), fill 0.45s cubic-bezier(0.4, 0, 0.2, 1),
-    stroke 0.45s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+   while it changes (the financial dashboard's theme-fade) — over anything's
+   own transition too: the cards, lists 1 and 2, the settings panel and the
+   menus have one of their own, and theirs snapped to the new theme while the
+   words in them eased (dark words on a dark card for a moment). What moves
+   meanwhile — the switch's knob — keeps moving, on the same slide. */
+/* (:not(#_) twice: above every rule's own pinned !important transition) */
+html.theme-fade:not(#_):not(#_), html.theme-fade:not(#_):not(#_) *, html.theme-fade:not(#_):not(#_) *::before, html.theme-fade:not(#_):not(#_) *::after {
+  transition-property: background-color, color, border-color, fill, stroke, box-shadow, outline-color, text-decoration-color,
+    opacity, transform, translate, scale, width, height, max-height, min-height, margin, padding, top, right, bottom, left, clip-path, filter, flex, flex-basis, gap !important;
+  transition-duration: 0.45s !important;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
 /* Reduce Motion (the phone's setting), like the financial dashboard:
