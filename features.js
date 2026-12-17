@@ -858,6 +858,10 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     for (const [id, rec] of all) {
       const [key, n] = String(id).split('|');
       const entry = readJSON(logKey(key), []).find(x => (rec && rec.date ? x.date === rec.date : String(x.n) === n));
+      // (an import's files kept here whose import never reached the log — made
+      // offline, closed before the connection came back: gone after a week,
+      // never kept on every start for good)
+      if (!entry && rec && rec.date && (!rec.uid || (currentUser && rec.uid === currentUser.id)) && Date.now() - rec.date > 7 * 864e5) { moved.push(id); continue; }
       if (!entry || !rec || !rec.files || !rec.files.length) continue;
       if (rec.uid && (!currentUser || rec.uid !== currentUser.id)) continue; // (another person's, logged in here before)
       // An in-between import (not a full save, and no longer the latest)
@@ -2372,8 +2376,9 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     const swapped = altView._acc !== undefined && altView._acc !== accKey();
     renderView();
     // Its usernames already slid in and out like list 3's rows: done.
-    if (altView._rowsSlid) { altView.scrollTop = swapped ? 0 : scroll; return; }
-    altView.scrollTop = 0;
+    // (to the top on the list 3 slide, the bar and the leaving rows with it — set at once, they jumped)
+    if (altView._rowsSlid) { if (swapped) glideScrollTop(altView, 0); else altView.scrollTop = scroll; return; }
+    if (swapped) glideScrollTop(altView, 0); else altView.scrollTop = 0;
     if (!oldPane || typeof oldPane.animate !== 'function') return;
     oldPane.classList.add('pane-leaving');
     // The changes view's switcher stays put (the new one sits exactly where
@@ -2979,7 +2984,13 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   function captureViewRows(body) {
     const pane = body.querySelector(':scope > .insights-pane:not(.pane-leaving)');
     if (!pane || pageLoading || !pane.getClientRects().length) return null;
-    const out = { view: pane.dataset.view, lists: new Map(), ghosts: [] };
+    const out = { view: pane.dataset.view, lists: new Map(), ghosts: [], scroll: null };
+    // (the box it scrolls in, and how far: a shorter list coming in snapped
+    // it back to the top, the bar above and the leaving rows jumping)
+    for (let el = body; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      const oy = getComputedStyle(el).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && el.scrollTop > 0) { out.scroll = { el, top: el.scrollTop }; break; }
+    }
     // Its empty texts, to fade out if they're not there any more.
     pane.querySelectorAll('.dropdown-empty-message').forEach(m => {
       const play = m.getClientRects().length ? captureGhost(m) : null;
@@ -3002,6 +3013,46 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   // kept usernames glide to their spot, gone ones slide out (pinned where
   // they were drawn), new ones slide in, and an empty text that's now
   // showing fades in once the rows have gone — like list 3 itself.
+  // A box scrolled down whose list got shorter: kept where it was, then glides
+  // up on the list 3 slide as the room the old rows had closes (the page's
+  // own glide, setupPageGlide, for a box that scrolls on its own)
+  function glideScrollTop(el, to) {
+    const from = el.scrollTop;
+    if (Math.abs(from - to) < 0.5 || reducedMotion()) { el.scrollTop = to; return; }
+    const t0 = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / ROW_MOTION_MS);
+      el.scrollTop = from + (to - from) * rowEase(t);
+      if (t < 1 && el.isConnected) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  function holdScroll(pane, was) {
+    if (!was || !was.el.isConnected) return;
+    const sc = was.el;
+    if (was.top - sc.scrollTop <= 0.5 || reducedMotion()) return;
+    // (a spacer at its end, closing on the slide: the scroll follows it —
+    // measured against what's in the box, never its scrollHeight, which
+    // stops at the box's own height)
+    const gap = document.createElement('div');
+    gap.className = 'scroll-hold';
+    gap.setAttribute('aria-hidden', 'true');
+    gap.style.cssText = `height:${was.top + sc.clientHeight}px;flex:none;pointer-events:none;`;
+    sc.appendChild(gap);
+    const content = sc.scrollHeight - gap.offsetHeight;
+    const lost = Math.max(0, was.top + sc.clientHeight - content);
+    if (!lost) { gap.remove(); sc.scrollTop = was.top; return; }
+    gap.style.height = `${lost}px`;
+    sc.scrollTop = was.top;
+    const t0 = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / ROW_MOTION_MS);
+      gap.style.height = `${lost * (1 - rowEase(t))}px`;
+      if (t < 1 && gap.isConnected) requestAnimationFrame(step);
+      else gap.remove();
+    };
+    requestAnimationFrame(step);
+  }
   function slideViewRows(body, before, accSwap = false) {
     if (!before) return false;
     const pane = body.querySelector(':scope > .insights-pane');
@@ -3010,6 +3061,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     if (!lists.length && !before.lists.size) return false;
     const shownTexts = new Set([...pane.querySelectorAll('.dropdown-empty-message')].filter(m => m.getClientRects().length).map(m => m.textContent));
     before.ghosts.forEach(g => { if (!shownTexts.has(g.text)) g.play(); });
+    holdScroll(pane, before.scroll);
     const margin = window.innerHeight || 800;
     const onScreen = (rect) => rect.bottom > -margin && rect.top < window.innerHeight + margin;
     const pinOut = (host, rect, r) => {
