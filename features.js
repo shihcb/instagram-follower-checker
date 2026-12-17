@@ -2496,12 +2496,17 @@
   function unfollowerHistory(key) {
     const log = readJSON(logKey(key), []).filter(e => e && e.changes).slice().sort((a, b) => (a.n || 0) - (b.n || 0) || (a.date || 0) - (b.date || 0));
     const gone = new Map();
-    for (const e of log) {
+    log.forEach((e, i) => {
       const c = e.changes;
       for (const n of c.gained || []) gone.delete(n);
       const stopped = new Set(c.stopped || []);
-      for (const n of c.lost || []) gone.set(n, { at: e.date, both: stopped.has(n) });
-    }
+      // (followers an import put in by mistake — another account's files, a wrong export — and the very next import took
+      // back out: never "unfollowed you". Dec 7, 2026: 1,052 in and 1,047 out a minute apart, every one listed)
+      const before = i > 0 ? new Set(log[i - 1].changes.gained || []) : new Set();
+      const back = (c.lost || []).filter(n => before.has(n));
+      const bounced = back.length >= 20 && back.length >= 0.5 * before.size ? new Set(back) : null;
+      for (const n of c.lost || []) if (!(bounced && bounced.has(n))) gone.set(n, { at: e.date, both: stopped.has(n) });
+    });
     const now = followersSet();
     return [...gone.entries()].filter(([n]) => !now.has(n)).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
   }
