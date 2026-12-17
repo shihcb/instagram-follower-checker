@@ -648,21 +648,25 @@
   // The user's folder is the one logged in when the upload began: read on
   // each try, it threw once logged out — and went into another person's
   // folder if they logged in meanwhile.
-  const cloudPath = (key, n, uid = currentUser && currentUser.id) => `${uid}/${key}/import-${n}.zip`;
+  // (a zip is named by its import's date — numbers change when two devices'
+// imports are merged, and two imports at once both went up as the same
+// number, the second over the first; older zips keep their number's name)
+const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && ref.date ? `import-t${ref.date}.zip` : `import-${ref.n}.zip`) : `import-${ref}.zip`;
+  const cloudPath = (key, ref, uid = currentUser && currentUser.id) => `${uid}/${key}/${zipName(ref)}`;
   // One upload at a time (a google drive sync imports several in a row,
   // and they all went up at once), each tried again up to 3 times when the
   // connection dropped or the log-in's pass ran out (it's renewed first).
   let uploadChain = Promise.resolve();
-  function cloudPut(key, n, blob, uid = currentUser && currentUser.id) {
-    const run = uploadChain.then(() => cloudPutNow(key, n, blob, uid));
+  function cloudPut(key, ref, blob, uid = currentUser && currentUser.id) {
+    const run = uploadChain.then(() => cloudPutNow(key, ref, blob, uid));
     uploadChain = run.catch(() => {});
     return run;
   }
-  async function cloudPutNow(key, n, blob, uid) {
+  async function cloudPutNow(key, ref, blob, uid) {
     for (let attempt = 1; ; attempt++) {
       if (!uid || !currentUser || currentUser.id !== uid) throw new Error('logged out');
       let error;
-      try { ({ error } = await supabaseClient.storage.from(BUCKET).upload(cloudPath(key, n, uid), blob, { upsert: true, contentType: 'application/zip' })); } catch (err) { error = err; }
+      try { ({ error } = await supabaseClient.storage.from(BUCKET).upload(cloudPath(key, ref, uid), blob, { upsert: true, contentType: 'application/zip' })); } catch (err) { error = err; }
       if (!error) return;
       const msg = String(error.message || error.error || error);
       const expired = /jwt|token|expired|exp"? claim/i.test(msg);
@@ -672,13 +676,13 @@
       await new Promise(resolve => setTimeout(resolve, attempt * 2000));
     }
   }
-  async function cloudGet(key, n) {
-    const { data, error } = await supabaseClient.storage.from(BUCKET).download(cloudPath(key, n));
+  async function cloudGet(key, ref) {
+    const { data, error } = await supabaseClient.storage.from(BUCKET).download(cloudPath(key, ref));
     if (error) throw error;
     return data;
   }
-  async function cloudDel(key, n) {
-    const { error } = await supabaseClient.storage.from(BUCKET).remove([cloudPath(key, n)]);
+  async function cloudDel(key, ref) {
+    const { error } = await supabaseClient.storage.from(BUCKET).remove([cloudPath(key, ref)]);
     if (error) throw error;
   }
   const isFullSave = (n) => n === 1 || n % FULL_EVERY === 0;
@@ -725,7 +729,7 @@
   async function uploadImport(key, n, stored, date) {
     const uid = currentUser && currentUser.id;
     try {
-      await cloudPut(key, n, makeZip(stored, date), uid);
+      await cloudPut(key, { zip: 't', date }, makeZip(stored, date), uid);
     } catch (err) {
       console.error('[features] saving the import files to the cloud failed:', err);
       await keepOnDevice(key, n, stored, uid).catch(e => console.error('[features] keeping the import files failed:', e));
@@ -749,18 +753,22 @@
     await dropFromDevice(key, n).catch(() => {});
     // The import before this one is no longer the latest: unless it was a
     // full save, it keeps just its changes.
-    const before0 = readJSON(logKey(key), []).find(x => x.n === n - 1);
+    // (this import found by its date: renumbered meanwhile, its old number was another's)
+    const log0 = readJSON(logKey(key), []);
+    const me0 = log0.find(x => x.date === date);
+    const at = me0 ? me0.n : n;
+    const before0 = log0.filter(x => x.n < at).sort((a, b) => b.n - a.n)[0];
     let dropped = false;
     if (before0 && before0.files && !isFullSave(before0.n)) { // (by its number: a renumbered one's stored flag was its old number's)
       // (only once it's really gone: a failed remove left the zip in the cloud, marked as gone)
-      try { await cloudDel(key, before0.n); dropped = true; } catch (err) { console.error('[features] removing old import files failed:', err); }
+      try { await cloudDel(key, before0); dropped = true; } catch (err) { console.error('[features] removing old import files failed:', err); }
     }
     // Read only now, after the waits (a google drive sync goes on meanwhile:
     // the copy from before them wrote over the imports it added)
     const fresh = readJSON(logKey(key), []);
-    const mine = fresh.find(x => x.n === n);
-    if (mine) mine.files = true;
-    const before = dropped && fresh.find(x => x.n === n - 1);
+    const mine = fresh.find(x => x.date === date);
+    if (mine) { mine.files = true; mine.zip = 't'; }
+    const before = dropped && fresh.find(x => x.n === before0.n && x.date === before0.date);
     if (before) before.files = false;
     writeJSON(logKey(key), fresh);
     refreshSavedImports();
@@ -850,15 +858,15 @@
       // up now, its zip stayed in the cloud for good
       if (!isFullSave(entry.n) && readJSON(logKey(key), []).some(x => x.n > entry.n)) { moved.push(id); continue; }
       try {
-        await cloudPut(key, entry.n, makeZip(rec.files, entry.date));
+        await cloudPut(key, { zip: 't', date: entry.date }, makeZip(rec.files, entry.date));
         const log = readJSON(logKey(key), []); // (fresh, after the upload)
-        const now = log.find(x => String(x.n) === n);
-        if (now) now.files = true;
+        const now = log.find(x => x.date === entry.date);
+        if (now) { now.files = true; now.zip = 't'; }
         // (as any upload: the import before it, no longer the latest, keeps
         // just its changes unless it's a full save — its zip stayed for good)
         const before = log.find(x => x.n === entry.n - 1);
         if (before && before.files && !isFullSave(before.n) && before.n === Math.max(...log.filter(x => x.files && x.n < entry.n).map(x => x.n))) {
-          try { await cloudDel(key, before.n); before.files = false; } catch (err) { console.error('[features] removing old import files failed:', err); }
+          try { await cloudDel(key, before); before.files = false; } catch (err) { console.error('[features] removing old import files failed:', err); }
         }
         writeJSON(logKey(key), log);
         moved.push(id);
@@ -955,7 +963,7 @@
     const who = key === '_global_' ? 'lists' : key;
     if (entry.files) {
       let blob = null, failed = !canCloud();
-      try { blob = canCloud() ? await cloudGet(key, entry.n) : null; } catch (err) {
+      try { blob = canCloud() ? await cloudGet(key, entry) : null; } catch (err) {
         console.error('[features] downloading import files failed:', err);
         // (only a file that isn't there is "not in the cloud yet": offline or
         // logged out it is, and it said to open the app on another device)

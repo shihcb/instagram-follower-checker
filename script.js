@@ -9222,7 +9222,11 @@ async function mergeCloudFirst() {
   const preLog = new Map([...memoryStore.keys()].filter(k => k.startsWith('import_log_')).map(k => [k, memoryStore.get(k)]));
   mergingCloud = true;
   let loaded;
-  try { loaded = await pullFromCloudNow(false, null); } finally { mergingCloud = false; }
+  // (anything done here while it comes down — a star, an import — and the
+  // merge waits: that change was neither noted nor kept)
+  const uid = currentUser.id, gen = cloudChangeGen;
+  const stillWanted = () => { flushListInputs(); return currentUser && currentUser.id === uid && cloudChangeGen === gen && !accountsBusy(); };
+  try { loaded = await pullFromCloudNow(false, stillWanted); } finally { mergingCloud = false; }
   if (loaded === false) return false;
   // (the cloud's copy is what this device's changes are measured from now)
   mine.forEach((_, key) => touched.set(key, memoryStore.has(key) ? memoryStore.get(key) : null));
@@ -9296,11 +9300,10 @@ async function mergeCloudFirst() {
 async function pushToCloudNow() {
   if (!supabaseClient || !currentUser || !cloudReady) return false;
   try {
-    if (await cloudChangedElsewhere() && !(await mergeCloudFirst())) { retryCloudPushLater(); return false; }
+    if (await cloudChangedElsewhere() && (accountsBusy() || !(await mergeCloudFirst()))) { retryCloudPushLater(); return false; }
   } catch (err) { console.error('Error checking the cloud copy:', err); retryCloudPushLater(); return false; }
   if (!supabaseClient || !currentUser || !cloudReady) return false;
   const gen = cloudChangeGen; // the changes this upload carries
-  const carried = new Set(touched.keys());
 
   try {
     const accountDataMap = {};
@@ -9395,6 +9398,9 @@ async function pushToCloudNow() {
     const cloudStarred = [metaHeader, ...allStarredArray];
 
     const savedAt = new Date().toISOString();
+    // (what each changed key held as it went up: one changed again while it
+    // went is still this device's change, measured from what went)
+    const sent = new Map([...touched.keys()].map(k => [k, memoryStore.has(k) ? memoryStore.get(k) : null]));
     const up = supabaseClient
       .from('checker_data')
       .upsert({
@@ -9409,7 +9415,7 @@ async function pushToCloudNow() {
 
     if (error) throw error;
     cloudSeenAt = cloudStamp((saved && saved.updated_at) || savedAt);
-    carried.forEach(k => touched.delete(k)); // (what changed since goes up next)
+    sent.forEach((v, k) => { const now = memoryStore.has(k) ? memoryStore.get(k) : null; if (now === v) touched.delete(k); else touched.set(k, v); }); // (what changed since goes up next)
     noteCloudBytes(cloudStarred, allUnfollowedArray);
     dropDeviceCopy(); // the cloud has it all now
     if (storageGet(CLOUD_DIRTY_KEY) === currentUser.id && !hasPendingCloudPush() && gen === cloudChangeGen) {
