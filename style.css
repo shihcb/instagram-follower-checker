@@ -6826,13 +6826,17 @@ html.theme-fade:not(#_):not(#_) [style*="transition: none"]::after {
    transition off: a row sliding while the theme switched jumped to its place
    and drifted) */
 html.theme-fade:not(#_):not(#_), html.theme-fade:not(#_):not(#_) *:not([style*="transition: none"]), html.theme-fade:not(#_):not(#_) *:not([style*="transition: none"])::before, html.theme-fade:not(#_):not(#_) *:not([style*="transition: none"])::after {
-  transition-property: background-color, color, border-color, fill, stroke, box-shadow, outline-color, text-decoration-color, visibility,
+  transition-property: background-color, color, border-color, fill, stroke, box-shadow, outline-color, text-decoration-color,
     opacity, transform, translate, scale, width, height, max-height, min-height, margin, padding, top, right, bottom, left, clip-path, filter, flex, flex-basis, gap !important;
   transition-duration: 0.45s !important;
   transition-delay: 0s !important; /* (an element's own delays were spread across these: the settings panel closing mid-switch vanished) */
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
+html.theme-fade:not(#_):not(#_) .auth-dropdown, html.theme-fade:not(#_):not(#_) .love-overlay {
+  transition-property: background-color, color, border-color, fill, stroke, box-shadow, outline-color, text-decoration-color, visibility,
+    opacity, transform, translate, scale, width, height, max-height, min-height, margin, padding, top, right, bottom, left, clip-path, filter, flex, flex-basis, gap !important;
+}
 /* Reduce Motion (the phone's setting), like the financial dashboard:
    everything goes straight to where it's headed. Only the loading spinners
    keep turning. (0.01ms, not 0: a transition that never runs never ends,

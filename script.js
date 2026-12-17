@@ -3580,17 +3580,25 @@ function slideChipsFromPreviousRects(previousRects) {
   if (previousRects.size === 0) return;
   const chips = Array.from(elements.accountChipsList.querySelectorAll('.account-chip'));
   const moved = [];
+  // (a chip coming in: the others' widths aren't eased — the new one, fading
+  // in, rode along from past the list's edge)
+  const adding = chips.some(c => !previousRects.has(c.getAttribute('data-account-name')));
+  // (how much the chips eased before this one have already moved it: counted
+  // in its slide too, it started on top of the renamed chip or off the edge)
+  let shift = 0;
   chips.forEach(chip => {
     const before = previousRects.get(chip.getAttribute('data-account-name'));
     if (!before) return;
     const after = chip.getBoundingClientRect();
     // Visual -> layout px (the guest preview's grid is scaled down).
     const scale = (after.width / chip.offsetWidth) || 1;
-    const dx = (before.left - after.left) / scale;
+    const sameRow = Math.abs(before.top - after.top) < 1;
+    const dx = (before.left - after.left) / scale - (sameRow ? shift : 0);
     const dy = (before.top - after.top) / scale;
     // (its width too: chips that don't all fit share the room, and one
     // renamed or deleted changed the others' widths in one frame)
-    const w0 = before.width / scale, w1 = after.width / scale;
+    const w0 = adding ? after.width / scale : before.width / scale, w1 = after.width / scale;
+    if (Math.abs(w0 - w1) >= 0.5) shift += w0 - w1;
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(w0 - w1) < 0.5) return;
     moved.push([chip, dx, dy, w0, w1]);
   });
