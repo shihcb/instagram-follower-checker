@@ -6791,6 +6791,11 @@ html.booting .app-container {
   animation-direction: alternate-reverse;
 }
 .user-fullname.glides.glide-off > .glide-inner:dir(rtl) { transform: translateX(var(--glide, 0px)); }
+.user-fullname.glides.glide-off:has(> .glide-inner:dir(rtl)) { --glide-fl: 14px; --glide-fr: 0px; } /* (its faded edge on the cut end, never over its first letter) */
+@media (prefers-reduced-motion: reduce) {
+  .user-fullname.glides > .glide-inner:dir(rtl) { transform: translateX(var(--glide, 0px)) !important; }
+  .user-fullname.glides:has(> .glide-inner:dir(rtl)) { --glide-fl: 14px !important; --glide-fr: 0px !important; }
+}
 /* (off screen: still — measureGlide's watchGlide; back in view it starts
    over from its rest, which it pauses at first anyway. Stopped rather than
    paused: a paused glide kept a layer of its own for the screen to sort out
@@ -6814,15 +6819,17 @@ html.theme-fade:not(#_):not(#_) [style*="transition: none"]::before,
 html.theme-fade:not(#_):not(#_) [style*="transition: none"]::after {
   transition-property: background-color, color, border-color, fill, stroke, box-shadow, outline-color, text-decoration-color !important;
   transition-duration: 0.45s !important;
+  transition-delay: 0s !important;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 /* (never what the script is moving itself, frame by frame — it turned its
    transition off: a row sliding while the theme switched jumped to its place
    and drifted) */
 html.theme-fade:not(#_):not(#_), html.theme-fade:not(#_):not(#_) *:not([style*="transition: none"]), html.theme-fade:not(#_):not(#_) *:not([style*="transition: none"])::before, html.theme-fade:not(#_):not(#_) *:not([style*="transition: none"])::after {
-  transition-property: background-color, color, border-color, fill, stroke, box-shadow, outline-color, text-decoration-color,
+  transition-property: background-color, color, border-color, fill, stroke, box-shadow, outline-color, text-decoration-color, visibility,
     opacity, transform, translate, scale, width, height, max-height, min-height, margin, padding, top, right, bottom, left, clip-path, filter, flex, flex-basis, gap !important;
   transition-duration: 0.45s !important;
+  transition-delay: 0s !important; /* (an element's own delays were spread across these: the settings panel closing mid-switch vanished) */
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 

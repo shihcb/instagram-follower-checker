@@ -3588,14 +3588,18 @@ function slideChipsFromPreviousRects(previousRects) {
     const scale = (after.width / chip.offsetWidth) || 1;
     const dx = (before.left - after.left) / scale;
     const dy = (before.top - after.top) / scale;
-    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
-    moved.push([chip, dx, dy]);
+    // (its width too: chips that don't all fit share the room, and one
+    // renamed or deleted changed the others' widths in one frame)
+    const w0 = before.width / scale, w1 = after.width / scale;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(w0 - w1) < 0.5) return;
+    moved.push([chip, dx, dy, w0, w1]);
   });
   if (moved.length === 0 || typeof moved[0][0].animate !== 'function') return;
-  moved.forEach(([chip, dx, dy]) => {
+  moved.forEach(([chip, dx, dy, w0, w1]) => {
+    const sized = Math.abs(w0 - w1) >= 0.5;
     chip.animate([
-      { transform: `translate(${dx}px, ${dy}px)` },
-      { transform: 'translate(0, 0)' }
+      { transform: `translate(${dx}px, ${dy}px)`, ...(sized ? { width: `${w0}px`, flexShrink: 0, flexGrow: 0 } : {}) },
+      { transform: 'translate(0, 0)', ...(sized ? { width: `${w1}px`, flexShrink: 0, flexGrow: 0 } : {}) }
     ], { duration: CHIP_EXIT_MS, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' }); // as when a chip is deleted
   });
 }
@@ -3767,7 +3771,7 @@ function renderAccountChips(animate = false, { force = false } = {}) {
       // Renamed: the old name fades out where it was while the new one
       // fades in, and the chip eases from the old name's width to the new
       // one's (swapText's resize; the other chips slide along with it).
-      swapText(text, `@${acc.username}`, { resize: true });
+      swapText(text, `@${acc.username}`); // (the chip's width eases with the others': slideChipsFromPreviousRects)
     }
     chip.title = `@${acc.username}`; // the full name when it's cut off with "…"
     chip.classList.toggle('active', name === selected);
@@ -3969,7 +3973,7 @@ function animateChipExit(chip) {
   const list = elements.accountChipsList;
   if (!chip || !list || typeof chip.animate !== 'function') return;
   const others = Array.from(list.querySelectorAll('.account-chip')).filter(c => c !== chip);
-  const before = others.map(c => c.getBoundingClientRect().left);
+  const before = others.map(c => c.getBoundingClientRect());
   if (getComputedStyle(list).position === 'static') list.style.position = 'relative';
   const listRect = list.getBoundingClientRect();
   const scale = (listRect.width / list.offsetWidth) || 1; // the guest preview is scaled down
@@ -3985,9 +3989,17 @@ function animateChipExit(chip) {
   Object.assign(chip.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, margin: '0', pointerEvents: 'none' });
   const ease = 'cubic-bezier(0.4, 0, 0.2, 1)'; // list 3's row easing
   others.forEach((c, i) => {
-    const dx = (before[i] - c.getBoundingClientRect().left) / scale;
-    if (Math.abs(dx) > 0.5) {
-      c.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }], { duration: CHIP_EXIT_MS, easing: ease });
+    const now = c.getBoundingClientRect();
+    const dx = (before[i].left - now.left) / scale;
+    // (its width too: chips that don't all fit share the room, and the
+    // ones left grew to their full names in one frame)
+    const w0 = before[i].width / scale, w1 = now.width / scale;
+    const sized = Math.abs(w0 - w1) > 0.5;
+    if (Math.abs(dx) > 0.5 || sized) {
+      c.animate([
+        { transform: `translateX(${dx}px)`, ...(sized ? { width: `${w0}px`, flexShrink: 0, flexGrow: 0 } : {}) },
+        { transform: 'translateX(0)', ...(sized ? { width: `${w1}px`, flexShrink: 0, flexGrow: 0 } : {}) }
+      ], { duration: CHIP_EXIT_MS, easing: ease });
     }
   });
   // `translate` / `scale`, not `transform` (forced by the hover/pressed
