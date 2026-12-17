@@ -341,6 +341,8 @@ const pendingOverlayHides = new WeakMap();
 function scheduleOverlayHide(overlay, fn, delay = ROW_MOTION_MS) {
   cancelOverlayHide(overlay);
   overlay._showToken = null; // closed before it finished opening: stay closed
+  // (a closing window keeps no keyboard focus: a second Enter while it faded ran its action again)
+  try { if (overlay.contains(document.activeElement)) document.activeElement.blur(); } catch (e) {}
   pendingOverlayHides.set(overlay, setTimeout(() => {
     pendingOverlayHides.delete(overlay);
     fn();
