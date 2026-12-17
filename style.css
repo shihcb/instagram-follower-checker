@@ -1864,11 +1864,11 @@ body.hide-shortcuts #keyboard-hints {
    one give way, ending its username in "…" at list 3's edge (the others
    only shrink if even that isn't enough). */
 .account-chips-list .account-chip {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 72px; /* (a few letters always shown: the last one shrank to nothing and the others ran past list 3's edge) */
 }
 .account-chips-list .account-chip:last-child {
-  flex-shrink: 1;
-  min-width: 0; /* ends at list 3's edge, never past it */
+  flex-shrink: 100; /* gives way first; ends at list 3's edge, never past it */
 }
 /* A chip easing to a renamed width (renderAccountChips). */
 .account-chip.chip-resizing {
@@ -6799,6 +6799,15 @@ html.booting .app-container {
    words in them eased (dark words on a dark card for a moment). What moves
    meanwhile — the switch's knob — keeps moving, on the same slide. */
 /* (:not(#_) twice: above every rule's own pinned !important transition) */
+/* (what the script moves itself frame by frame keeps its colours easing with
+   everything else, only its motion left to the script) */
+html.theme-fade:not(#_):not(#_) [style*="transition: none"],
+html.theme-fade:not(#_):not(#_) [style*="transition: none"]::before,
+html.theme-fade:not(#_):not(#_) [style*="transition: none"]::after {
+  transition-property: background-color, color, border-color, fill, stroke, box-shadow, outline-color, text-decoration-color !important;
+  transition-duration: 0.45s !important;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
 /* (never what the script is moving itself, frame by frame — it turned its
    transition off: a row sliding while the theme switched jumped to its place
    and drifted) */
