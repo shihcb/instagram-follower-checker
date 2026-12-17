@@ -248,6 +248,7 @@ function applyCloudPrefs(prefs) {
   const takeCloudTheme = cloudTheme && (!localTheme || cloudAt > localAt);
   CLOUD_PREFS.forEach(k => {
     if (k === 'theme' || k === 'theme_at') return;
+    if (mergingCloud && touched.has(k)) return; // (picked here since the last save: this device's, the merge keeps it)
     if (typeof prefs[k] === 'string') storageSet(k, prefs[k]);
     // (removed on another device — google drive's remove: kept here, the next
     // upload put it back, and a new drive skipped the first sync's limit)
@@ -9193,7 +9194,7 @@ let cloudSeenAt = null; // (when the cloud copy this device has was saved, ms)
 let mergingCloud = false;
 const touched = new Map(); // key → its value before this device changed it (null: none)
 const cloudStamp = (at) => { const t = at ? Date.parse(at) : NaN; return Number.isFinite(t) ? t : null; };
-const TOUCH_KEY = /^(following_users_|followers_users_|unfollowed_users|starred_users|import_|extra_lists_|list_reset_|hidden_users_|instagram_accounts$)/;
+const TOUCH_KEY = /^(following_users_|followers_users_|unfollowed_users|starred_users|import_|extra_lists_|list_reset_|hidden_users_|instagram_accounts$|(list3_sort|list3_view|stats_sub|results_sub|mobile_list|drive_on|drive_seen|drive_checked|drive_email|auto_open|drive_repaired)$)/;
 noteTouch = (key) => {
   if (isSyncingFromCloud || touched.has(key) || !TOUCH_KEY.test(key)) return;
   const was = memoryStore.get(key);
