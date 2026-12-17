@@ -2884,10 +2884,12 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
         // (a side with no followers imported isn't compared: everyone on the other side read as following only that one)
         const oneEmpty = !fa.length !== !fb.length;
         const onlyA = oneEmpty ? [] : fa.filter(u => !sb.has(u.username)), onlyB = oneEmpty ? [] : fb.filter(u => !sa.has(u.username));
-        const section = (title, users) => (users.length ? `<div class="insights-section"><div class="insights-section-title">${title}</div>${userRowsHtml(users, '')}</div>` : '');
+        // (each kept by its place, not its heading: another account picked, its
+        // heading's words fade across and its rows stay or slide)
+        const section = (title, users, side) => (users.length ? `<div class="insights-section" data-side="${side}"><div class="insights-section-title">${title}</div>${userRowsHtml(users, '')}</div>` : '');
         html = `<div class="compare-pickers">${pick(a)}<span>vs</span>${pick(b)}</div>
-          ${section(`follow ${nameOf(a)}, not ${nameOf(b)}`, onlyA)}
-          ${section(`follow ${nameOf(b)}, not ${nameOf(a)}`, onlyB)}
+          ${section(`follow ${nameOf(a)}, not ${nameOf(b)}`, onlyA, 'a')}
+          ${section(`follow ${nameOf(b)}, not ${nameOf(a)}`, onlyB, 'b')}
           ${onlyA.length || onlyB.length ? '' : `<div class="dropdown-empty-message">${oneEmpty ? `no followers imported for ${nameOf(fa.length ? b : a)}` : fa.length || fb.length ? 'same followers' : 'no followers to compare'}</div>`}`;
       }
     }
@@ -2975,6 +2977,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   // sideways push.
   const listKey = (list) => {
     const section = list.closest('.insights-section');
+    if (section && section.dataset.side) return `side:${[...section.parentElement.querySelectorAll(':scope > .insights-section[data-side]')].indexOf(section)}`; // (by place: the first heading crosses to the new first)
     const title = section && section.querySelector('.insights-section-title');
     if (title) return `section:${title.textContent}`;
     const pane = list.closest('.changes-pane');
@@ -3005,7 +3008,8 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
         tops.set(r.dataset.username, rect.top);
         rows.set(r, { top: rect.top, bottom: rect.bottom, left: rect.left, width: rect.width, pitch: r.offsetHeight + (parseFloat(getComputedStyle(r).marginBottom) || 0) });
       });
-      out.lists.set(listKey(list), { tops, rows });
+      const sec = list.closest('.insights-section[data-side]'), head = sec && sec.querySelector('.insights-section-title');
+      out.lists.set(listKey(list), { tops, rows, title: head ? head.textContent : null });
     });
     return out;
   }
@@ -3080,6 +3084,9 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       const was = before.lists.get(key);
       if (!was) { if (accSwap) holdNewRows.push(list); else animateResultsReentry(list, new Map()); return; }
       used.add(key);
+      // (its heading's words changed — another account picked: they fade across)
+      const head = was.title != null && list.closest('.insights-section[data-side]') && list.closest('.insights-section').querySelector('.insights-section-title');
+      if (head && head.textContent !== was.title) { const now = head.textContent; head.textContent = was.title; swapText(head, now); }
       const stay = accSwap ? new Set() : new Set([...list.querySelectorAll(':scope > .user-row')].map(r => r.dataset.username));
       was.rows.forEach((rect, r) => {
         if (stay.has(r.dataset.username) || !onScreen(rect)) return;
