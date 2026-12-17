@@ -3580,16 +3580,19 @@ function slideChipsFromPreviousRects(previousRects) {
   if (previousRects.size === 0) return;
   const chips = Array.from(elements.accountChipsList.querySelectorAll('.account-chip'));
   const moved = [];
-  // (a chip coming in: the others' widths aren't eased — the new one, fading
-  // in, rode along from past the list's edge)
-  const adding = chips.some(c => !previousRects.has(c.getAttribute('data-account-name')));
   // (how much the chips eased before this one have already moved it: counted
   // in its slide too, it started on top of the renamed chip or off the edge)
   let shift = 0;
   chips.forEach(chip => {
     const before = previousRects.get(chip.getAttribute('data-account-name'));
-    if (!before) return;
     const after = chip.getBoundingClientRect();
+    if (!before) {
+      // (a new one, fading in: held where it lands while the ones before it
+      // ease to their widths, not pushed along by them)
+      const w = after.width / ((after.width / chip.offsetWidth) || 1);
+      if (Math.abs(shift) >= 0.5) moved.push([chip, -shift, 0, w, w]);
+      return;
+    }
     // Visual -> layout px (the guest preview's grid is scaled down).
     const scale = (after.width / chip.offsetWidth) || 1;
     const sameRow = Math.abs(before.top - after.top) < 1;
@@ -3597,14 +3600,14 @@ function slideChipsFromPreviousRects(previousRects) {
     const dy = (before.top - after.top) / scale;
     // (its width too: chips that don't all fit share the room, and one
     // renamed or deleted changed the others' widths in one frame)
-    const w0 = adding ? after.width / scale : before.width / scale, w1 = after.width / scale;
+    const w0 = before.width / scale, w1 = after.width / scale;
     if (Math.abs(w0 - w1) >= 0.5) shift += w0 - w1;
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(w0 - w1) < 0.5) return;
     moved.push([chip, dx, dy, w0, w1]);
   });
   if (moved.length === 0 || typeof moved[0][0].animate !== 'function') return;
   moved.forEach(([chip, dx, dy, w0, w1]) => {
-    const sized = Math.abs(w0 - w1) >= 0.5;
+    const sized = Math.abs(w0 - w1) >= 0.5 || !previousRects.has(chip.getAttribute('data-account-name'));
     chip.animate([
       { transform: `translate(${dx}px, ${dy}px)`, ...(sized ? { width: `${w0}px`, flexShrink: 0, flexGrow: 0 } : {}) },
       { transform: 'translate(0, 0)', ...(sized ? { width: `${w1}px`, flexShrink: 0, flexGrow: 0 } : {}) }
@@ -3995,14 +3998,20 @@ function animateChipExit(chip) {
   chip.style.setProperty('position', 'absolute', 'important');
   chip.style.setProperty('transition', 'none', 'important');
   Object.assign(chip.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, margin: '0', pointerEvents: 'none' });
+  // (first in the row: the chip left last is the row's last at once — the
+  // one that gives way — not only once this one's gone, when it jumped)
+  if (list.firstChild !== chip) list.insertBefore(chip, list.firstChild);
   const ease = 'cubic-bezier(0.4, 0, 0.2, 1)'; // list 3's row easing
+  const nows = others.map(c => c.getBoundingClientRect()); // (all measured before any is animated)
+  let shift = 0; // (earlier chips' widths still easing move this one's place too)
   others.forEach((c, i) => {
-    const now = c.getBoundingClientRect();
-    const dx = (before[i].left - now.left) / scale;
+    const now = nows[i];
+    const dx = (before[i].left - now.left) / scale - shift;
     // (its width too: chips that don't all fit share the room, and the
     // ones left grew to their full names in one frame)
     const w0 = before[i].width / scale, w1 = now.width / scale;
-    const sized = Math.abs(w0 - w1) > 0.5;
+    const sized = true; // (every one held at its width: one left free took up what the others hadn't yet)
+    shift += w0 - w1;
     if (Math.abs(dx) > 0.5 || sized) {
       c.animate([
         { transform: `translateX(${dx}px)`, ...(sized ? { width: `${w0}px`, flexShrink: 0, flexGrow: 0 } : {}) },
