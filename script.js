@@ -7872,7 +7872,10 @@ function initAuth() {
           if (openedOffline) { openedOffline = false; throw new Error('offline'); }
           // (never waited on for ever: a download stalled — a Mac just woken, its connection not back yet — left the app a
           // blank page under its header; past 12s this device's copy is shown and the cloud tried again later)
-          await Promise.race([pullFromCloud(localIsThisUsers), new Promise((_, no) => setTimeout(() => no(new Error('cloud download timed out')), 12000))]);
+          // (and the download given up on drops what it brings when it does come — an import made meanwhile was put back
+          // to the old cloud copy, and the cloud with it; nor does it hold imports up while it hangs)
+          let gaveUp = false;
+          await Promise.race([pullFromCloud(localIsThisUsers, () => !gaveUp), new Promise((_, no) => setTimeout(() => { gaveUp = true; cloudPulling = false; isSyncingFromCloud = false; no(new Error('cloud download timed out')); }, 12000))]);
           cloudReady = true;
           loadedOffline = false;
         } catch (err) {
@@ -8831,10 +8834,11 @@ async function pullFromCloudNow(uploadLocalFirst, stillWanted) {
   if (uploadLocalFirst && storageGet(CLOUD_DIRTY_KEY) === currentUser.id) {
     cloudReady = true;
     let sent = false;
-    try { sent = await pushToCloudNow(); } finally { cloudReady = false; }
+    try { sent = await pushToCloudNow(); } finally { if (!stillWanted || stillWanted()) cloudReady = false; } // (given up on meanwhile: the app's own cloudReady kept)
     // Not up: the download would put the older cloud copy over them (the
     // caller carries on with this device's copy instead)
     if (!sent) throw new Error("this device's unsaved changes couldn't be uploaded");
+    if (stillWanted && !stillWanted()) return false;
   }
 
   isSyncingFromCloud = true;
