@@ -716,7 +716,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       // Kept here until you log in, or this user's log has come down from
       // the cloud (moveLocalFilesToCloud uploads them then, under the number
       // the log gives them).
-      await keepOnDevice(key, n, stored).catch(err => console.error('[features] keeping the import files failed:', err));
+      await keepOnDevice(key, n, stored, undefined, entry.date).catch(err => console.error('[features] keeping the import files failed:', err));
       if (!canCloud()) showToast('log in to save this import’s files');
       return;
     }
@@ -732,7 +732,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       await cloudPut(key, { zip: 't', date }, makeZip(stored, date), uid);
     } catch (err) {
       console.error('[features] saving the import files to the cloud failed:', err);
-      await keepOnDevice(key, n, stored, uid).catch(e => console.error('[features] keeping the import files failed:', e));
+      await keepOnDevice(key, n, stored, uid, date).catch(e => console.error('[features] keeping the import files failed:', e));
       if (!currentUser || currentUser.id !== uid) return false; // (logged out meanwhile: kept for them, no "retry" on the logged-out screen)
       const why = cloudReason(err);
       // A google drive sync says it once, at the end.
@@ -749,7 +749,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     // (logged out meanwhile: the log here isn't theirs any more — its files kept here for them, so their next log-in puts
     // them up again and marks the import as having them: dropped first, the zip sat in the cloud with its import saying
     // it had none, for good)
-    if (!currentUser || currentUser.id !== uid) { await keepOnDevice(key, n, stored, uid).catch(() => {}); return true; }
+    if (!currentUser || currentUser.id !== uid) { await keepOnDevice(key, n, stored, uid, date).catch(() => {}); return true; }
     await dropFromDevice(key, n).catch(() => {});
     // The import before this one is no longer the latest: unless it was a
     // full save, it keeps just its changes.
@@ -808,7 +808,12 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   // (with whose they are: logged out, another person logging in here with
   // an account of the same name had them put up into their own imports;
   // made before logging in, they're the next one's)
-  const keepOnDevice = (key, n, files, uid = currentUser ? currentUser.id : null) => filesDbWrite(store => store.put({ files, uid }, `${key}|${n}`));
+  // (its import's date kept with it: found again by it, renumbered meanwhile by
+  // another device's import merged in — by its old number it went up as another's)
+  const keepOnDevice = (key, n, files, uid = currentUser ? currentUser.id : null, date = null) => {
+    const cur = date ? readJSON(logKey(key), []).find(x => x.date === date) : null;
+    return filesDbWrite(store => store.put({ files, uid, date }, `${key}|${cur ? cur.n : n}`));
+  };
   // An import made offline numbered again after the cloud's (see
   // mergeOfflineWork): its files kept here move to its new number with it
   async function renumberKept(key, moves) {
@@ -850,7 +855,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     const moved = [];
     for (const [id, rec] of all) {
       const [key, n] = String(id).split('|');
-      const entry = readJSON(logKey(key), []).find(x => String(x.n) === n);
+      const entry = readJSON(logKey(key), []).find(x => (rec && rec.date ? x.date === rec.date : String(x.n) === n));
       if (!entry || !rec || !rec.files || !rec.files.length) continue;
       if (rec.uid && (!currentUser || rec.uid !== currentUser.id)) continue; // (another person's, logged in here before)
       // An in-between import (not a full save, and no longer the latest)
