@@ -9257,6 +9257,14 @@ async function mergeCloudFirst() {
         const acct = key.slice('import_log_'.length);
         const have = parse(cloud, []), b = parse(was, []);
         const same = (x, y) => x && y && x.n === y.n && x.date === y.date;
+        // (an import both had that this device changed since — its files
+        // gone up, or an older one's dropped — keeps this device's word on them)
+        const baseByDate = new Map(b.map(y => [y && y.date, JSON.stringify(y)]));
+        parse(value, []).forEach(x => {
+          if (!x || !baseByDate.has(x.date) || baseByDate.get(x.date) === JSON.stringify(x)) return;
+          const c = have.find(y => y && y.date === x.date);
+          if (c) { c.files = x.files; if (x.zip) c.zip = x.zip; else delete c.zip; }
+        });
         const fresh = parse(value, []).filter(x => !b.some(y => same(x, y)) && !have.some(y => same(x, y)));
         let next = have.reduce((max, x) => Math.max(max, x.n || 0), 0);
         const moves = [];
