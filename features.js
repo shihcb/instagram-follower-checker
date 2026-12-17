@@ -880,6 +880,8 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     return ok;
   }
   function refreshSavedImports() {
+    // (the window open: drawn again — a merge renumbered what it showed)
+    if (savedOverlay && savedOverlay.classList.contains('show') && !savedOverlay.querySelector('.at-work')) safe(renderSavedImports, 'saved imports');
     const box = document.getElementById('saved-imports-box');
     if (!box) return;
     const key = accKey();
@@ -1024,7 +1026,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       const pane = row.closest('.saved-pane');
       const key = pane && pane.dataset.acc;
       if (!key) return;
-      const entry = readJSON(logKey(key), []).find(x => String(x.n) === row.dataset.import);
+      const entry = readJSON(logKey(key), []).find(x => String(x.date) === row.dataset.date) || null; // (by its date: renumbered by another device's import merged in, its number was another's)
       if (!entry || row.classList.contains('at-work')) return;
       // (its spinner after the words while the files come down)
       workButton(row, true);
@@ -1058,7 +1060,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       const count = c ? (c.lost || []).length + (c.gained || []).length + (c.stopped || []).length + (c.started || []).length : 0;
       // (no changes at all: nothing to download — it saved a file of just its heading)
       const kind = entry.files ? 'full folder · zip' : (c && count ? `${plural(count, 'change')} · csv` : c ? 'no changes' : 'no changes saved');
-      return `<button class="export-option saved-import" data-import="${esc(String(entry.n))}" data-row-key="${esc(key)}|${esc(String(entry.n))}"${!entry.files && !count ? ' disabled' : ''}>
+      return `<button class="export-option saved-import" data-import="${esc(String(entry.n))}" data-date="${esc(String(entry.date))}" data-row-key="${esc(key)}|${esc(String(entry.n))}"${!entry.files && !count ? ' disabled' : ''}>
           <span class="export-label">import ${esc(fmtNum(entry.n))}<span class="saved-import-date">${esc(longDate(entry.date))}</span></span>
           <span class="export-count">${esc(kind)}</span>
         </button>`;
@@ -1245,7 +1247,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     for (const id of [...new Set(zips.flatMap(z => z.parents || []))].slice(0, 25)) {
       try { folders.set(id, (await driveGet(`/${id}`, { fields: 'name' })).name || ''); } catch (e) { if (e.cancelled || !driveToken) throw e; folders.set(id, ''); } // (a sign-in run out: said, not "no new exports")
     }
-    zips.filter(z => EXPORT_NAME.test(z.name) || (z.parents || []).some(p => EXPORT_NAME.test(folders.get(p) || '')))
+    zips.filter(z => !/^instagram-by-s-/i.test(z.name)).filter(z => EXPORT_NAME.test(z.name) || (z.parents || []).some(p => EXPORT_NAME.test(folders.get(p) || '')))
       .forEach(z => { const m = /^instagram-([a-z0-9._]+)-\d{4}-/i.exec(z.name); found.push({ id: z.id, name: z.name, who: m ? m[1].toLowerCase() : null, at: Date.parse(z.createdTime), zip: true }); });
     return found;
   }
@@ -1362,7 +1364,8 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
         if (files.length && (exp.repair ? newerSince <= exp.at : latest < exp.at)) {
           importAt = exp.at;
           let ok = false;
-          try { ok = await processImportFiles(files, true, { username: who, fromDrive: true }); if (ok) imported++; } finally { importAt = null; }
+          // (a zip is whole by what's in it: one of single files emptied close friends, pending and the rest)
+          try { ok = await processImportFiles(files, !exp.zip, { username: who, fromDrive: true }); if (ok) imported++; } finally { importAt = null; }
           if (exp.repair && ok) markRepaired();
           await new Promise(resolve => setTimeout(resolve, ROW_MOTION_MS));
         } else if (exp.repair) markRepaired(); // (newer lists in since: nothing to repair)
