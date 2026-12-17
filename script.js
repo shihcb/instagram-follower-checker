@@ -3512,6 +3512,7 @@ function loadAccountData(username, animate = false, animateResults = false, { re
 // purpose", as opposed to a missing key ("nothing known on this device").
 function rememberNoAccountSelected() {
   storageSet('last_active_instagram_account', '');
+  storageRemove('demo_was_selected');
 }
 
 function selectAccount(username) {
@@ -9212,6 +9213,7 @@ async function cloudChangedElsewhere() {
 async function mergeCloudFirst() {
   const parse = (v, fallback) => { if (v == null) return fallback; try { const x = JSON.parse(v); return x == null ? fallback : x; } catch (e) { return fallback; } };
   const sel = state.selectedAccountUsername;
+  const demoChip = (state.instagramAccounts || []).find(isDemoAccount);
   if (sel && sel.toLowerCase() !== DEMO_ID) {
     // (what's on screen counts: written out as the upload would)
     const k = sel.toLowerCase();
@@ -9296,6 +9298,7 @@ async function mergeCloudFirst() {
       }
     });
     state.instagramAccounts = parse(memoryStore.get('instagram_accounts'), []);
+    if (demoChip && !state.instagramAccounts.some(isDemoAccount)) state.instagramAccounts.push(demoChip);
     normalizeInstagramAccounts();
     const still = sel && state.instagramAccounts.find(a => a.originalUsername.toLowerCase() === sel.toLowerCase());
     loadAccountData(still ? still.originalUsername : (state.selectedAccountUsername || null));
