@@ -6210,7 +6210,7 @@ function indicatorDrawn(indicator) {
   const lx = new DOMMatrixReadOnly(getComputedStyle(parts.l).transform).m41, rx = new DOMMatrixReadOnly(getComputedStyle(parts.r).transform).m41;
   return { x: lx, w: rx + IND_CAP - lx };
 }
-function stopIndicator(indicator) { (indicator._anims || []).forEach(a => a.cancel()); indicator._anims = null; }
+function stopIndicator(indicator) { (indicator._anims || []).forEach(a => a.cancel()); indicator._anims = null; indicator._glide = null; }
 // held part of the way from one tab to another (a swipe under way: it follows
 // the finger; moveInstructionsIndicator carries on from it)
 function indicatorBetween(indicator, a, b, f) {
@@ -6236,11 +6236,14 @@ function moveInstructionsIndicator(indicator, tab, timing) {
   if (!w) return;
   const parts = indicatorPill(indicator);
   let from = indicator._pos || null;
-  // Mid-slide: start from where it is right now, at the speed it's going.
-  let v = 0;
+  // Mid-slide: start from where it is right now, at the speed it's going —
+  // each edge's own, read from the glide it's on (a second tap stopped it
+  // dead for a frame and it set off again from a standstill)
+  let v = 0, edgeV = null;
   if ((indicator._anims || []).some(a => a.playState === 'running') && from) {
     from = indicatorDrawn(indicator);
     v = (slideSpeed(parts.l) + slideSpeed(parts.r)) / 2; // (its middle's)
+    edgeV = glideSpeeds(indicator._glide);
   }
   stopIndicator(indicator);
   const to = indicatorFrames(x, w);
@@ -6259,19 +6262,46 @@ function moveInstructionsIndicator(indicator, tab, timing) {
   // Liquid: the edge it's heading for leaves at once and the one behind
   // follows a beat later, so the glass stretches out toward its new tab and
   // draws itself in as it lands (the owner's, Nov 28, 2026: "liquid glass and
-  // have it glide smoothly to its new tab"). Both ends land together, 450ms.
+  // have it glide smoothly to its new tab"). Both ends land together, IND_MS.
   // Drawn as frames of all three pieces from the same two curves, so they
   // stay joined the whole way.
-  const kf = glassFrames(from, { x, w });
+  const right = (x + w / 2) >= (from.x + from.w / 2);
+  // (each edge set off at the speed it already had: the lead's and the
+  // trail's own curves, their start as steep as that speed)
+  const start = (base, x1, dist, speed) => {
+    if (!speed || !dist || Math.sign(speed) !== Math.sign(dist)) return base.f;
+    const y1 = Math.min(1, Math.max(base.y1, (speed * IND_MS / dist) * x1));
+    return y1 === base.y1 ? base.f : cubicBezierEasing(x1, y1, base.x2, 1);
+  };
+  const LEAD = { f: instructionsEase, y1: 0.15, x2: 0.1 }, TRAIL = { f: IND_TRAIL, y1: 0.05, x2: 0.12 };
+  const dl = x - from.x, dr = (x + w) - (from.x + from.w);
+  const easeL = right ? start(TRAIL, 0.45, dl, edgeV && edgeV.l) : start(LEAD, 0.3, dl, edgeV && edgeV.l);
+  const easeR = right ? start(LEAD, 0.3, dr, edgeV && edgeV.r) : start(TRAIL, 0.45, dr, edgeV && edgeV.r);
+  const kf = glassFrames(from, { x, w }, easeL, easeR);
+  indicator._glide = { a: { x: from.x, w: from.w }, b: { x, w }, t0: performance.now(), fl: easeL, fr: easeR };
   indicator._anims = Object.keys(parts).map(k => parts[k].animate(kf[k], { duration: IND_MS, easing: 'linear' }));
+  // (taken over mid-glide: a frame along already — its first frame drawn where
+  // the last one was, it stood still a frame before going on)
+  if (edgeV) { indicator._anims.forEach(a => { a.currentTime = 16; }); indicator._glide.t0 -= 16; }
 }
-function glassFrames(a, b) {
+// How fast each edge of a glide is going right now (px per ms)
+function glideSpeeds(g) {
+  if (!g) return null;
+  const p = (performance.now() - g.t0) / IND_MS;
+  if (!(p > 0 && p < 1)) return null;
+  const h = 0.01, d = (f) => (f(Math.min(1, p + h)) - f(Math.max(0, p - h))) / (Math.min(1, p + h) - Math.max(0, p - h));
+  return {
+    l: (g.b.x - g.a.x) * d(g.fl) / IND_MS,
+    r: ((g.b.x + g.b.w) - (g.a.x + g.a.w)) * d(g.fr) / IND_MS,
+  };
+}
+function glassFrames(a, b, easeL, easeR) {
   const right = (b.x + b.w / 2) >= (a.x + a.w / 2);
   const lead = instructionsEase, trail = IND_TRAIL;
   const out = { l: [], m: [], r: [] };
   for (let i = 0; i <= IND_STEPS; i++) {
     const p = i / IND_STEPS;
-    const fl = right ? trail(p) : lead(p), fr = right ? lead(p) : trail(p);
+    const fl = easeL ? easeL(p) : (right ? trail(p) : lead(p)), fr = easeR ? easeR(p) : (right ? lead(p) : trail(p));
     const left = a.x + (b.x - a.x) * fl, end = (a.x + a.w) + ((b.x + b.w) - (a.x + a.w)) * fr;
     const f = indicatorFrames(left, end - left);
     out.l.push(f.l); out.m.push(f.m); out.r.push(f.r);
