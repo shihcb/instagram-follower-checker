@@ -750,7 +750,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     // them up again and marks the import as having them: dropped first, the zip sat in the cloud with its import saying
     // it had none, for good)
     if (!currentUser || currentUser.id !== uid) { await keepOnDevice(key, n, stored, uid, date).catch(() => {}); return true; }
-    await dropFromDevice(key, n).catch(() => {});
+    await dropFromDevice(key, n, date).catch(() => {});
     // The import before this one is no longer the latest: unless it was a
     // full save, it keeps just its changes.
     // (this import found by its date: renumbered meanwhile, its old number was another's)
@@ -811,8 +811,10 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   // (its import's date kept with it: found again by it, renumbered meanwhile by
   // another device's import merged in — by its old number it went up as another's)
   const keepOnDevice = (key, n, files, uid = currentUser ? currentUser.id : null, date = null) => {
-    const cur = date ? readJSON(logKey(key), []).find(x => x.date === date) : null;
-    return filesDbWrite(store => store.put({ files, uid, date }, `${key}|${cur ? cur.n : n}`));
+    // (and kept by that date: an import made after an offline start was
+    // numbered from 1 again, and its files replaced an earlier one's kept here)
+    const cur = date ? null : readJSON(logKey(key), []).find(x => x.n === n);
+    return filesDbWrite(store => store.put({ files, uid, date: date || (cur && cur.date) || null }, date ? `${key}|t${date}` : `${key}|${n}`));
   };
   // An import made offline numbered again after the cloud's (see
   // mergeOfflineWork): its files kept here move to its new number with it
@@ -831,7 +833,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       moves.forEach(([, to], i) => { if (recs[i]) store.put(recs[i], `${key}|${to}`); });
     });
   }
-  const dropFromDevice = (key, n) => filesDbWrite(store => store.delete(`${key}|${n}`));
+  const dropFromDevice = (key, n, date = null) => filesDbWrite(store => { store.delete(`${key}|${n}`); if (date) store.delete(`${key}|t${date}`); });
   // (kept files being moved to their new numbers: read before that was done,
   // an offline import's files went up under its old number — the cloud's
   // own first import, replaced)
@@ -880,7 +882,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     db.close();
     // Only what went up leaves the device: files this log doesn't know
     // (another person's, logged in here before) used to be deleted too.
-    for (const id of moved) { const [key, n] = String(id).split('|'); await dropFromDevice(key, Number(n)).catch(() => {}); }
+    for (const id of moved) await filesDbWrite(store => store.delete(id)).catch(() => {}); // (by the very key it was kept under)
     if (all.length) { pushToCloud(); refreshSavedImports(); }
     return ok;
   }
