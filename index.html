@@ -797,8 +797,8 @@
   </div>
 
   <!-- Main JavaScript File -->
-  <script src="script.js?v=547"></script>
-  <script src="features.js?v=272"></script>
+  <script src="script.js?v=548"></script>
+  <script src="features.js?v=273"></script>
   <script>
     // The opening spinner stays until the app is ready, like the dashboard's
     // boot waiting for its cards: the first sign-in check done (signed in,
@@ -810,12 +810,16 @@
       // (a thin line filling along the top while it loads — the dashboard's;
       // done, it runs to the end, then the app comes in as it fades)
       var bootEl = document.getElementById('boot');
-      if (bootEl && typeof fillStart === 'function') fillStart(bootEl, { expect: 2500 });
+      // (the 10s fallback armed first, the fill tried on its own: script.js stopped early left fillStart throwing here,
+      // and the spinner stayed for good)
+      setTimeout(function() { finish(); }, 10000);
+      try { if (bootEl && typeof fillStart === 'function') fillStart(bootEl, { expect: 2500 }); } catch (e) {}
       function finish() {
         if (done) return;
         done = true;
-        var filled = bootEl && typeof fillDone === 'function' ? fillDone(bootEl) : Promise.resolve();
-        filled.then(reveal, reveal);
+        var filled;
+        try { filled = bootEl && typeof fillDone === 'function' ? fillDone(bootEl) : null; } catch (e) { filled = null; }
+        Promise.resolve(filled).then(reveal, reveal);
       }
       function reveal() {
         var root = document.documentElement;
@@ -837,7 +841,6 @@
         var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
         fonts.then(function() { requestAnimationFrame(finish); }, finish);
       };
-      setTimeout(finish, 10000);
     })();
   </script>
 </body>

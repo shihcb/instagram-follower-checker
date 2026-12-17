@@ -33,6 +33,8 @@ const oldDeviceKeys = [];
 function dropDeviceCopy() {
   try { oldDeviceKeys.splice(0).forEach(key => localStorage.removeItem(key)); } catch (e) {}
 }
+// (a saved list read back — one that isn't a list, "undefined" from an old device, stopped the whole app before it drew)
+function parseListOr(raw) { try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
 function storageGet(key) {
   return memoryStore.has(key) ? memoryStore.get(key) : null;
 }
@@ -93,9 +95,9 @@ const state = {
   following: [],  // Array of { username, originalUsername, fullName, timestamp, profileUrl }
   followers: [],  // Array of { username, originalUsername, fullName, timestamp, profileUrl }
   unfollowers: [], // Array of { username, originalUsername, fullName, timestamp, profileUrl }
-  unfollowed: JSON.parse(storageGet('unfollowed_users') || '[]'),  // Array of { username, originalUsername, fullName, timestamp, profileUrl }
-  starred: JSON.parse(storageGet('starred_users') || '[]'), // Array of { username, originalUsername, fullName, timestamp, profileUrl }
-  instagramAccounts: JSON.parse(storageGet('instagram_accounts') || '[]'), // Saved account usernames
+  unfollowed: parseListOr(storageGet('unfollowed_users')),  // Array of { username, originalUsername, fullName, timestamp, profileUrl }
+  starred: parseListOr(storageGet('starred_users')), // Array of { username, originalUsername, fullName, timestamp, profileUrl }
+  instagramAccounts: parseListOr(storageGet('instagram_accounts')), // Saved account usernames
   selectedAccountUsername: storageGet('last_active_instagram_account') || storageGet('selected_instagram_account') || null, // Currently active Instagram account
   selectedUsername: storageGet('selected_username') || null, // Currently selected username
   editingAccountIndex: -1, // Current index of account being edited (-1 for new)
@@ -883,7 +885,7 @@ function findExportDate(text) {
   while ((match = monthFirst.exec(text))) { const d = at(+match[3], month(match[1]), +match[2]); if (d) return d; }
   const dayFirst = new RegExp(`(?<!\\d)(\\d{1,2})\\.?\\s+(?:de\\s+)?${name}\\s+(?:de\\s+)?(\\d{4})`, 'gu');
   while ((match = dayFirst.exec(text))) { const d = at(+match[3], month(match[2]), +match[1]); if (d) return d; }
-  const iso = /(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/.exec(text);
+  const iso = /(?:^|\D)(\d{4})-(\d{2})-(\d{2})(?!\d)/.exec(text);
   return iso ? at(+iso[1], +iso[2] - 1, +iso[3]) : null;
 }
 
@@ -7722,7 +7724,9 @@ function initAuth() {
   // inside it (downloading the user's data) wait for that same lock —
   // Supabase's docs warn this can deadlock, stalling token refreshes.
   let authQueue = Promise.resolve();
+  let authHeard = false;
   supabaseClient.auth.onAuthStateChange((event, session) => {
+    authHeard = true;
     setTimeout(() => {
       authQueue = authQueue.then(() => handleAuthChange(event, session));
       // Opened from a password reset email: logged in, then asked for the
@@ -7740,6 +7744,16 @@ function initAuth() {
   if (navigator.onLine === false) {
     const stored = storedAuthSession();
     if (stored) { openedOffline = true; authQueue = authQueue.then(() => handleAuthChange('INITIAL_SESSION', stored)); }
+  } else {
+    // (online but Supabase silent — its token refresh stalled, a Mac just woken: in from this device's copy after 6s, as
+    // offline, never a blank page till it gives up)
+    setTimeout(() => {
+      if (authHeard) return;
+      const stored = storedAuthSession();
+      if (stored) { openedOffline = true; authQueue = authQueue.then(() => handleAuthChange('INITIAL_SESSION', stored)); }
+      // (no sign-in kept here: the log-in card, never a blank page — Supabase's own word, when it comes, still counts)
+      else authQueue = authQueue.then(() => handleAuthChange('INITIAL_SESSION', null));
+    }, 6000);
   }
   async function askNewPassword() {
     // (kept till it's saved or cancelled: a refresh, the link already used,
@@ -7856,7 +7870,9 @@ function initAuth() {
           // (offline: straight to this device's copy — waiting out the
           // download's retries left the app blank for seconds)
           if (openedOffline) { openedOffline = false; throw new Error('offline'); }
-          await pullFromCloud(localIsThisUsers);
+          // (never waited on for ever: a download stalled — a Mac just woken, its connection not back yet — left the app a
+          // blank page under its header; past 12s this device's copy is shown and the cloud tried again later)
+          await Promise.race([pullFromCloud(localIsThisUsers), new Promise((_, no) => setTimeout(() => no(new Error('cloud download timed out')), 12000))]);
           cloudReady = true;
           loadedOffline = false;
         } catch (err) {

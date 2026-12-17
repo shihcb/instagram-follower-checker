@@ -579,11 +579,15 @@
     // (a list this import had, or one kept from an earlier one; one never in any import is empty and not a 0)
     const lastSides = typeof lastImportSides !== 'undefined' ? lastImportSides : null;
     const has = (h, k, list) => (h[`has${k}`] !== undefined ? !!h[`has${k}`] : (list || []).length > 0);
-    // (a list not in this import is kept as it was: had, when the one before had it — a real 0 stays a 0)
+    // (a list this import had, or one kept from before that still has names; a list not in it and empty — cleared by
+    // hand — is no list, never a drop to 0)
     const sides = {
-      F: !!((lastSides && lastSides.following) || following.length || (prev && has(prev, 'F', prev.followingList))),
-      R: !!((lastSides && lastSides.followers) || followers.length || (prev && has(prev, 'R', prev.followersList))),
+      F: !!((lastSides && lastSides.following) || following.length),
+      R: !!((lastSides && lastSides.followers) || followers.length),
     };
+    // (compared only when this very import had it: list 1 cleared, then only following.json imported, called every
+    // follower "unfollowed you")
+    const inThis = { F: lastSides ? !!lastSides.following : following.length > 0, R: lastSides ? !!lastSides.followers : followers.length > 0 };
     let diff = null;
     if (prev && prev.followingList) {
       const pf = new Set(prev.followingList), pr = new Set(prev.followersList);
@@ -592,8 +596,8 @@
       // then only followers.json: every follower was "new") — by what was in
       // them, not by a count above 0: a list that really dropped to 0 (every
       // follower gone) said "no changes since your last import"
-      const hadF = has(prev, 'F', prev.followingList) && sides.F;
-      const hadR = has(prev, 'R', prev.followersList) && sides.R;
+      const hadF = has(prev, 'F', prev.followingList) && inThis.F;
+      const hadR = has(prev, 'R', prev.followersList) && inThis.R;
       diff = {
         date: now(),
         since: prev.date,
@@ -1373,6 +1377,8 @@
       if (driveSync === sync) driveSync = null;
       if (unsaved) {
         // Kept on this device; they go up the next time the app opens.
+        // (said on the button too: with no bar at the bottom — NO_TOAST — the files not saved were said nowhere)
+        said = 'files couldn’t be saved';
         showToast(`${plural(imported, 'export')} from google drive · ${unsaved === 1 ? 'one import’s files' : `${fmtNum(unsaved)} imports’ files`} couldn’t be saved to the cloud${why ? ` (${why})` : ''}`,
           'retry', async () => {
             // (a check only once each of them is up — files never kept here, the device full or its storage closed, can't
@@ -1395,6 +1401,7 @@
       console.error('[features] google drive sync failed:', err);
       if (imported) pushToCloud();
       showToast('google drive couldn’t be synced', 'retry', syncDrive, { duration: 10000 });
+      said = 'couldn’t be synced'; // (on its button: a failed sync looked done — the bar filled and went back to "sync now")
     } finally {
       if (driveSync === sync) driveSync = null; // (logged out: already let go, and maybe the next person's own since)
       bar.stop(said);
