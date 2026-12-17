@@ -9400,7 +9400,7 @@ async function pushToCloudNow() {
       __meta: true,
       instagram_accounts: (state.instagramAccounts || []).filter(acc => !isDemoAccount(acc)),
       // (the demo on screen: the account picked before it — null left every device with none picked)
-      selected_account: (state.selectedAccountUsername && state.selectedAccountUsername.toLowerCase() !== DEMO_ID) ? state.selectedAccountUsername : (storageGet('demo_was_selected') || null),
+      selected_account: !state.selectedAccountUsername ? null : (state.selectedAccountUsername.toLowerCase() !== DEMO_ID ? state.selectedAccountUsername : (storageGet('demo_was_selected') || null)), // (no account picked on purpose stays none)
       accounts_data: accountDataMap,
       // This user's settings travel too (nothing is kept on the device).
       prefs: Object.fromEntries(CLOUD_PREFS.map(k => [k, storageGet(k)])) // (a removed one as null, so other devices remove it too)
