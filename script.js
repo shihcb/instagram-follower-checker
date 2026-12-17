@@ -3340,7 +3340,7 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
       calculateUnfollowers({ animate: true });
       // Restart the weekly reset reminder from this fresh import.
       lastImportFiles = validFilesToProcess.map(item => item.file).concat(infoFile ? [infoFile] : []); // kept by features.js (saved imports)
-      lastImportSides = { following: importedFollowing, followers: importedFollowers };
+      lastImportSides = { following: importedFollowing || unfollowedLately, followers: importedFollowers }; // (an unfollowed-only import changed list 1: its changes are recorded too)
       lastImportWhole = wholeExport; // (its saved zip is a whole export again when uploaded)
       recordImportDate(state.selectedAccountUsername);
       saveCurrentAccountData();
@@ -9191,7 +9191,13 @@ async function pushToCloudNow() {
       const history = JSON.parse(storageGet(`import_history_${key}`) || '[]');
       const diff = JSON.parse(storageGet(`import_diff_${key}`) || 'null');
       const extras = readExtraLists(key);
-      const imports = JSON.parse(storageGet(`import_log_${key}`) || '[]').slice(-100);
+      // every import is kept (unfollower history and saved imports go back to
+      // the first one); only the oldest entries' "started following" is dropped
+      const imports = JSON.parse(storageGet(`import_log_${key}`) || '[]').map((e, i, all) => {
+        if (i >= all.length - 100 || !e || !e.changes) return e;
+        const { started, ...keep } = e.changes; // (stopped kept: "both ways")
+        return { ...e, changes: keep };
+      });
 
       // When unfollowed / starred were last reset (it was lost on reload: "reset due" again)
       const resets = { unfollowed: storageGet(`list_reset_unfollowed_${key}`), starred: storageGet(`list_reset_starred_${key}`) };

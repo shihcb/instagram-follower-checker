@@ -1047,7 +1047,7 @@
     if (!log.length) return '<div class="dropdown-empty-message">no imports saved yet</div>';
     return log.slice().reverse().map(entry => {
       const c = entry.changes;
-      const count = c ? c.lost.length + c.gained.length + c.stopped.length + c.started.length : 0;
+      const count = c ? (c.lost || []).length + (c.gained || []).length + (c.stopped || []).length + (c.started || []).length : 0;
       // (no changes at all: nothing to download — it saved a file of just its heading)
       const kind = entry.files ? 'full folder · zip' : (c && count ? `${plural(count, 'change')} · csv` : c ? 'no changes' : 'no changes saved');
       return `<button class="export-option saved-import" data-import="${esc(String(entry.n))}" data-row-key="${esc(key)}|${esc(String(entry.n))}"${!entry.files && !count ? ' disabled' : ''}>
