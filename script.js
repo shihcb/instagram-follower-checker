@@ -312,7 +312,9 @@ function setTheme(theme) {
   // A switch once the page is up eases every colour across (theme-fade,
   // style.css — the financial dashboard's); the first one, as it opens, doesn't
   const root = elements.html;
-  if (document.readyState === 'complete' && root.getAttribute('data-theme') && root.getAttribute('data-theme') !== theme) {
+  // (never with the phone's Reduce Motion on: straight to the new colours)
+  const still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (!still && document.readyState === 'complete' && root.getAttribute('data-theme') && root.getAttribute('data-theme') !== theme) {
     root.classList.add('theme-fade');
     clearTimeout(root._themeTimer);
     root._themeTimer = setTimeout(() => root.classList.remove('theme-fade'), 1000) // (a second: colours handed down from one that's still easing ease after it — a link in a row snapped once it ended at 500ms);
@@ -2351,8 +2353,12 @@ function fireRowsMore(el) {
   setTimeout(() => {
     if (!el.isConnected) return;
     const load = el._loadMore;
+    // (the sign fades out where it was while the next rows fade in — it
+    // vanished and they popped in)
+    const play = el.getClientRects().length ? captureGhost(el) : null;
     el.remove();
     if (load) load();
+    if (play) play();
   }, ROWS_MORE_MS);
 }
 
@@ -2363,6 +2369,7 @@ function appendRowTail(listEl, filtered, from, delay) {
   let index = from;
   // This page: up to LIST_PAGE rows in the list (at least one batch).
   let pageEnd = Math.min(filtered.length, Math.max(LIST_PAGE, from));
+  let later = false; // (a page after the first, scrolled to: its rows fade in)
   const run = () => {
     if (listEl._rowTailToken !== token) return;
     const end = Math.min(pageEnd, index + 150);
@@ -2370,6 +2377,7 @@ function appendRowTail(listEl, filtered, from, delay) {
     listEl.insertAdjacentHTML('beforeend', filtered.slice(index, end)
       .map((user, i) => renderUnfollowerRowHtml(user, index + i).replace('class="user-row', 'class="user-row row-tail'))
       .join(''));
+    if (later) { let r = listEl.lastElementChild; for (let k = end - index; k > 0 && r; k--, r = r.previousElementSibling) fadeIn(r); }
     // (selected rows drawn later than the rest keep their outline)
     if (window.igFeatures && window.igFeatures.markSelected) window.igFeatures.markSelected(listEl);
     index = end;
@@ -2379,6 +2387,7 @@ function appendRowTail(listEl, filtered, from, delay) {
     listEl.appendChild(makeRowsMore(() => {
       if (listEl._rowTailToken !== token) return;
       pageEnd = Math.min(filtered.length, index + LIST_PAGE);
+      later = true;
       requestAnimationFrame(run);
     }));
   };
@@ -6339,8 +6348,10 @@ function glassFrames(a, b, easeL, easeR) {
   if (!bar || !ind) return;
   const place = () => {
     const tab = bar.querySelector('.auth-tab.active') || elements.tabLogin;
-    if (!tab.offsetWidth || (ind._anims || []).some(a => a.playState === 'running')) return;
-    indicatorAt(ind, tab.offsetLeft, tab.offsetWidth);
+    if (!tab.offsetWidth) return;
+    // (mid-glide: it heads for the tab's new place — skipped, it landed short)
+    if ((ind._anims || []).some(a => a.playState === 'running')) moveInstructionsIndicator(ind, tab);
+    else indicatorAt(ind, tab.offsetLeft, tab.offsetWidth);
   };
   if (typeof ResizeObserver === 'function') new ResizeObserver(place).observe(bar);
   place();

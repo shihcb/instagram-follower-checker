@@ -2482,6 +2482,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
         const next = entry.users.slice(start, start + LIST_PAGE).filter(u => !shownNames.has(u.username));
         dropExitSpacers(list);
         list.insertAdjacentHTML('beforeend', next.map(u => boxRowHtml(u, entry.noteOf, entry.dismiss)).join(''));
+        { let r = list.lastElementChild; for (let k = next.length; k > 0 && r; k--, r = r.previousElementSibling) fadeIn(r); } // (the next page fades in, never popping)
         if (start + LIST_PAGE < entry.users.length) {
           const sign = makeRowsMore(el._loadMore);
           list.appendChild(sign);
