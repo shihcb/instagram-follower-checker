@@ -6675,6 +6675,11 @@ html.is-logged-in body:not(.auth-logged-out) .auth-dropdown {
     height: calc(100svh - 82px - var(--mobile-nav-h)) !important;
     min-height: 452px !important;
   }
+  /* (a short phone — an iPhone SE — keeps room for list 3's names: at 452px
+     everything above it left the list 16px; the page scrolls instead) */
+  @media (max-height: 740px) {
+    .app-grid > .card { min-height: 640px !important; }
+  }
   body.is-capacitor .app-grid > .card {
     height: calc(100vh - max(88px, calc(76px + env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px))) - var(--mobile-nav-h)) !important;
     height: calc(100svh - max(88px, calc(76px + env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px))) - var(--mobile-nav-h)) !important;
@@ -6794,7 +6799,10 @@ html.booting .app-container {
    words in them eased (dark words on a dark card for a moment). What moves
    meanwhile — the switch's knob — keeps moving, on the same slide. */
 /* (:not(#_) twice: above every rule's own pinned !important transition) */
-html.theme-fade:not(#_):not(#_), html.theme-fade:not(#_):not(#_) *, html.theme-fade:not(#_):not(#_) *::before, html.theme-fade:not(#_):not(#_) *::after {
+/* (never what the script is moving itself, frame by frame — it turned its
+   transition off: a row sliding while the theme switched jumped to its place
+   and drifted) */
+html.theme-fade:not(#_):not(#_), html.theme-fade:not(#_):not(#_) *:not([style*="transition: none"]), html.theme-fade:not(#_):not(#_) *:not([style*="transition: none"])::before, html.theme-fade:not(#_):not(#_) *:not([style*="transition: none"])::after {
   transition-property: background-color, color, border-color, fill, stroke, box-shadow, outline-color, text-decoration-color,
     opacity, transform, translate, scale, width, height, max-height, min-height, margin, padding, top, right, bottom, left, clip-path, filter, flex, flex-basis, gap !important;
   transition-duration: 0.45s !important;
