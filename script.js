@@ -6331,6 +6331,21 @@ function glassFrames(a, b, easeL, easeR) {
   return out;
 }
 
+// The log-in card's tab highlight: put on its tab whenever the bar is laid
+// out or resized (it glides only when a tab is picked: switchTab)
+(() => {
+  const bar = elements.tabLogin && elements.tabLogin.parentElement;
+  const ind = bar && bar.querySelector('.auth-tab-indicator.instructions-nav-indicator');
+  if (!bar || !ind) return;
+  const place = () => {
+    const tab = bar.querySelector('.auth-tab.active') || elements.tabLogin;
+    if (!tab.offsetWidth || (ind._anims || []).some(a => a.playState === 'running')) return;
+    indicatorAt(ind, tab.offsetLeft, tab.offsetWidth);
+  };
+  if (typeof ResizeObserver === 'function') new ResizeObserver(place).observe(bar);
+  place();
+})();
+
 function settleStepOut(pane) {
   pane.getAnimations && pane.getAnimations().forEach(an => an.cancel());
   pane.classList.remove('pane-out');
@@ -8214,6 +8229,8 @@ function initAuth() {
     elements.tabSignup.classList.toggle('active', signup);
     const tabsBar = elements.tabLogin.parentElement;
     if (tabsBar) tabsBar.classList.toggle('signup-active', signup);
+    const authInd = tabsBar && tabsBar.querySelector('.auth-tab-indicator');
+    if (authInd) moveInstructionsIndicator(authInd, signup ? elements.tabSignup : elements.tabLogin);
 
     // What's on screen now leaves as a copy, so the real form can come in
     // at the same time (its fields keep what's typed in them).
