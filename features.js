@@ -1971,7 +1971,7 @@
   // The switchers inside views, and the tab each one is on (results and
   // stats remember theirs on this device).
   const SUB_TABS = {
-    changes: [['lost', 'unfollowed you'], ['new', 'new followers'], ['stopped', 'you stopped following'], ['started', 'you started following']],
+    changes: [['lost', 'unfollowed you'], ['history', 'unfollower history'], ['new', 'new followers'], ['stopped', 'you stopped following'], ['started', 'you started following']],
     stats: [['overview', 'overview'], ['timeline', 'timeline']],
     results: [['unfollowers', 'unfollowers'], ['pending', 'pending requests'], ['closeFriends', 'close friends'], ['blocked', 'blocked'], ['restricted', 'restricted']]
   };
@@ -2492,6 +2492,19 @@
   const chartHtml = (heights, mock) => `<div class="trend-chart${mock ? ' trend-mock' : ''}"${mock ? ' aria-hidden="true"' : ''}>${heights.map((h, i) =>
     `<div class="trend-bar" style="height:${h}%;--bar:${STAT_COLORS[i]}"></div>`).join('')}</div>`;
   const asUsers = (names) => names.map(n => ({ username: n, originalUsername: n }));
+  // Everyone the saved imports saw leave your followers and not come back — [name, { at, both }], the newest first
+  function unfollowerHistory(key) {
+    const log = readJSON(logKey(key), []).filter(e => e && e.changes).slice().sort((a, b) => (a.n || 0) - (b.n || 0) || (a.date || 0) - (b.date || 0));
+    const gone = new Map();
+    for (const e of log) {
+      const c = e.changes;
+      for (const n of c.gained || []) gone.delete(n);
+      const stopped = new Set(c.stopped || []);
+      for (const n of c.lost || []) gone.set(n, { at: e.date, both: stopped.has(n) });
+    }
+    const now = followersSet();
+    return [...gone.entries()].filter(([n]) => !now.has(n)).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+  }
   // (a colour as drawn: the accent's own value, light or dark, for the export's picture)
   const solidColor = (c) => (String(c).startsWith('var(') ? getComputedStyle(document.documentElement).getPropertyValue(c.slice(4, -1)).trim() || '#23634a' : c);
   const stat = (value, label, i) => `<div class="insights-stat" tabindex="0" role="button" style="--stat:${STAT_COLORS[i]}"><div class="insights-stat-value">${typeof value === 'number' ? fmtNum(value) : value}</div><div class="insights-stat-label">${label}</div></div>`;
@@ -2754,8 +2767,14 @@
         // Its own switcher, same design as the one above list 3 — always
         // there, each tab with its own empty text.
         const lists = d ? { lost: d.lostFollowers, new: d.newFollowers, stopped: d.stoppedFollowing, started: d.startedFollowing } : { lost: [], new: [], stopped: [], started: [] };
+        // (unfollower history: everyone who left your followers since your first import and never came back — a block,
+        // or one you'd unfollowed too, gone from both lists and so never in list 3 — the newest first, each with the day
+        // it was seen gone; "both ways" when you lost each other in the same import)
+        const ever = unfollowerHistory(key);
+        lists.history = ever.map(([n]) => n);
+        const notes = new Map(ever.map(([n, g]) => [n, `${shortDate(g.at)}${yearOf(g.at)}${g.both ? ' · both ways' : ''}`]));
         html = `${subNavHtml(SUB_TABS.changes, subTab.changes)}
-          ${SUB_TABS.changes.map(([id]) => `<div class="changes-pane${id === subTab.changes ? ' active' : ''}" data-pane="${id}">${userRowsHtml(asUsers(lists[id]), CHANGE_EMPTY[id])}</div>`).join('')}`;
+          ${SUB_TABS.changes.map(([id]) => `<div class="changes-pane${id === subTab.changes ? ' active' : ''}" data-pane="${id}">${userRowsHtml(asUsers(lists[id]), CHANGE_EMPTY[id], null, id === 'history' ? (u) => notes.get(u.username) : undefined)}</div>`).join('')}`;
       }
     } else if (currentView === 'stats') {
       const following = state.following.length, followers = state.followers.length;
@@ -3155,7 +3174,7 @@
   // ---------- tab switchers inside the views (changes, stats, results) ----------
   // Worded like the unfollowed / starred submenus' empty lines.
   const CHANGE_EMPTY = {
-    lost: 'no one unfollowed you', new: 'no new followers',
+    lost: 'no one unfollowed you', history: 'no one unfollowed you yet', new: 'no new followers',
     stopped: 'no accounts you stopped following', started: 'no accounts you started following'
   };
   // Every switcher is the same bar, highlight and slide as list 3's own.
