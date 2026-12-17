@@ -6518,8 +6518,15 @@ html.is-logged-in body:not(.auth-logged-out) .auth-dropdown {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  /* (one line, whatever comes in beside it: its spinner or check took the
+     words' room and they broke onto two lines, the row jumping taller) */
+  min-width: 0;
+  white-space: nowrap;
 }
+.saved-import .export-count { white-space: nowrap; }
 .saved-import-date {
+  min-width: 0;
+  overflow: hidden;
   font-weight: 500;
   color: var(--text-muted);
   font-size: var(--fs-md);

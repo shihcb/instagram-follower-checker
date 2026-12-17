@@ -2893,6 +2893,11 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     // (Not while the page loads: the data arrives in steps, and it's drawn
     // straight at its numbers rather than counting up to each step's.)
     const reuse = !pageLoading && !enter;
+    // (the rows measured where they're drawn, before anything above them is
+    // lifted out: taken after, compare's rows were pinned a picker's height
+    // too high and jumped up as they left)
+    body.querySelectorAll('.pane-leaving').forEach(el => el.remove());
+    const rowsBefore = captureViewRows(body);
     const oldWrap = !reuse ? null : body.querySelector('.insights-pane:not(.pane-leaving) .trend-wrap');
     if (oldWrap) oldWrap.remove();
     // Same for the stat boxes: kept, and their numbers count to the new
@@ -2906,8 +2911,6 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     // closes on its own animation and the names fade across (swapText).
     const oldPicks = !reuse ? null : body.querySelector('.insights-pane:not(.pane-leaving) .compare-pickers');
     if (oldPicks) oldPicks.remove();
-    body.querySelectorAll('.pane-leaving').forEach(el => el.remove());
-    const rowsBefore = captureViewRows(body);
     // Another account picked: its usernames only come in once the last
     // account's have all slid out (compare doesn't depend on the account).
     const accSwap = body._acc !== undefined && body._acc !== key && currentView !== 'compare';
