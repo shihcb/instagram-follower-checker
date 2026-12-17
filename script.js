@@ -9000,7 +9000,7 @@ function clearLocalAccountData() {
     if (prefixes.some(prefix => key.startsWith(prefix))) storageRemove(key);
   });
   ['instagram_accounts', 'selected_instagram_account', 'last_active_instagram_account',
-   'selected_username', CLOUD_DIRTY_KEY, LOCAL_DATA_OWNER_KEY].forEach(storageRemove);
+   'selected_username', 'demo_was_selected', CLOUD_DIRTY_KEY, LOCAL_DATA_OWNER_KEY].forEach(storageRemove);
   // Their settings too (google drive's sync among them: the next person
   // here was "synced today", with their drive) — all but the theme
   CLOUD_PREFS.filter(k => k !== 'theme' && k !== 'theme_at').forEach(storageRemove);
