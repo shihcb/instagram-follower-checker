@@ -1382,6 +1382,7 @@ function updateUnfollowedUI(enteringUsername) {
     setToggleOccupied(toggleBtn, true);
 
     // Render elements with a scroll container below
+    const headWas = wasShown ? ((listEl.querySelector('.dropdown-header-bar') || {}).textContent || '').trim() : '';
     listEl.innerHTML = `
       <div class="dropdown-header-bar">
         ${fmtNum(listData.length)} ${listData.length === 1 ? 'unfollowed account' : 'unfollowed accounts'}
@@ -1409,6 +1410,10 @@ function updateUnfollowedUI(enteringUsername) {
         `).join('')}
       </div>
     `;
+    // (its count changed with the menu open — the first one back after it
+    // was empty: counted, its "s" sliding, as every other change)
+    { const was = headWas ? parseInt(headWas.replace(/[^0-9]/g, ''), 10) : NaN; const head = Number.isFinite(was) && was !== listData.length && listEl.querySelector('.dropdown-header-bar');
+      if (head) { head.textContent = `${fmtNum(was)} unfollowed account${was === 1 ? '' : 's'}`; swapCount(head, listData.length, 'unfollowed account'); } }
     if (fadeOldEmpty) fadeOldEmpty();
     const scrollItems = listEl.querySelector('.dropdown-scroll-items');
     if (fadeOldEmpty && scrollItems) {
@@ -1428,7 +1433,13 @@ function updateUnfollowedUI(enteringUsername) {
     // leaves .show/.active exactly as they already were: still open if
     // it was open (closable by clicking outside, same as any other
     // dropdown), still closed if it was closed.
+    const oldHead = wasShown && !wasAlreadyEmpty ? listEl.querySelector('.dropdown-header-bar') : null;
+    const oldHeadText = oldHead ? oldHead.textContent.trim() : null;
     listEl.innerHTML = getUnfollowedEmptyHtml(wasShown && !wasAlreadyEmpty);
+    // (its last one gone with the menu open: the count counts to 0 and its
+    // "s" slides in, as every other change — rebuilt, it jumped)
+    const newHead = oldHeadText ? listEl.querySelector('.dropdown-header-bar') : null;
+    if (newHead) { newHead.textContent = oldHeadText; swapCount(newHead, 0, 'unfollowed account'); }
     animatePanelHeightChange(listEl, wasShown, startHeight);
     slidePanelRowsOut(listEl, previousRows, new Set());
   }
@@ -1491,6 +1502,7 @@ function updateStarredUI(enteringUsername) {
     setToggleOccupied(toggleBtn, true);
 
     // Render elements (same layout as parsed-list)
+    const headWas = wasShown ? ((listEl.querySelector('.dropdown-header-bar') || {}).textContent || '').trim() : '';
     listEl.innerHTML = `
       <div class="dropdown-header-bar">
         ${fmtNum(listData.length)} ${listData.length === 1 ? 'starred account' : 'starred accounts'}
@@ -1524,6 +1536,10 @@ function updateStarredUI(enteringUsername) {
         `).join('')}
       </div>
     `;
+    // (its count changed with the menu open — the first one back after it
+    // was empty: counted, its "s" sliding, as every other change)
+    { const was = headWas ? parseInt(headWas.replace(/[^0-9]/g, ''), 10) : NaN; const head = Number.isFinite(was) && was !== listData.length && listEl.querySelector('.dropdown-header-bar');
+      if (head) { head.textContent = `${fmtNum(was)} starred account${was === 1 ? '' : 's'}`; swapCount(head, listData.length, 'starred account'); } }
     if (fadeOldEmpty) fadeOldEmpty();
     const scrollItems = listEl.querySelector('.dropdown-scroll-items');
     if (fadeOldEmpty && scrollItems) {
@@ -1543,7 +1559,13 @@ function updateStarredUI(enteringUsername) {
     // leaves .show/.active exactly as they already were: still open if
     // it was open (closable by clicking outside, same as any other
     // dropdown), still closed if it was closed.
+    const oldHead = wasShown && !wasAlreadyEmpty ? listEl.querySelector('.dropdown-header-bar') : null;
+    const oldHeadText = oldHead ? oldHead.textContent.trim() : null;
     listEl.innerHTML = getStarredEmptyHtml(wasShown && !wasAlreadyEmpty);
+    // (its last one gone with the menu open: the count counts to 0 and its
+    // "s" slides in, as every other change — rebuilt, it jumped)
+    const newHead = oldHeadText ? listEl.querySelector('.dropdown-header-bar') : null;
+    if (newHead) { newHead.textContent = oldHeadText; swapCount(newHead, 0, 'starred account'); }
     animatePanelHeightChange(listEl, wasShown, startHeight);
     slidePanelRowsOut(listEl, previousRows, new Set());
   }

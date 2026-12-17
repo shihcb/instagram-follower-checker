@@ -1859,9 +1859,11 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     document.body.classList.toggle('select-active', on);
     // Commit its hidden starting state first — on the very first use the bar
     // was created and shown in the same frame, so it just appeared.
+    // (leaving, it keeps what was picked: set to 0 as it went, it read
+    // "0 selected" the whole fade)
+    if (on) updateSelectCount();
     void selectBar.offsetWidth;
     selectBar.classList.toggle('show', on);
-    updateSelectCount();
     refreshToolbar();
   }
   function placeSelectBar() {
