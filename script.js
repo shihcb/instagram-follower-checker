@@ -3219,7 +3219,7 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
         if (!typed && !linked) return false;
         // (with the demo on, this was filled in as "__demo__": the real lists
         // went into the demo, and were gone with it)
-        if (typed && typed !== DEMO_ID && !/instagram\.com/.test(typed) && /^[a-z0-9._]{1,30}$/.test(typed)) { extractedUsername = typed; break; }
+        if (typed && typed !== DEMO_ID && !/instagram\.com/.test(typed) && /^[a-z0-9._]{1,30}$/.test(typed) && isValidUsername(typed)) { extractedUsername = typed; break; }
         value = String(answer);
         note = 'username couldn’t be read — enter it as instagram shows it';
       }
@@ -3857,7 +3857,7 @@ function saveAccountFromModal() {
   // and no export could ever be matched to it), and not another chip's
   // (two "@bob" chips)
   const refuse = (title, message) => { closeAccountModal(); setTimeout(() => showSiteAlert(title, message), OVERLAY_CLEAR_MS); };
-  if (!/^[a-z0-9._]{1,30}$/.test(username)) {
+  if (!/^[a-z0-9._]{1,30}$/.test(username) || !isValidUsername(username)) { // (never only dots)
     refuse('not an instagram username', 'usernames are up to 30 letters, numbers, dots and underscores');
     return;
   }
