@@ -38,12 +38,17 @@ function parseListOr(raw) { try { const v = JSON.parse(raw || '[]'); return Arra
 function storageGet(key) {
   return memoryStore.has(key) ? memoryStore.get(key) : null;
 }
+// (each change of this user's data noted, with what it was before — an
+// upload finding the cloud changed by another device merges by them)
+let noteTouch = null;
 function storageSet(key, value) {
+  if (noteTouch) noteTouch(key);
   memoryStore.set(key, String(value));
   if (key === 'theme') { try { localStorage.setItem(THEME_DEVICE_KEY, String(value)); } catch (e) {} }
   if (key === 'theme_at') { try { localStorage.setItem(THEME_AT_DEVICE_KEY, String(value)); } catch (e) {} }
 }
 function storageRemove(key) {
+  if (noteTouch) noteTouch(key);
   memoryStore.delete(key);
   if (key === 'theme') { try { localStorage.removeItem(THEME_DEVICE_KEY); } catch (e) {} }
   if (key === 'theme_at') { try { localStorage.removeItem(THEME_AT_DEVICE_KEY); } catch (e) {} }
@@ -8726,6 +8731,10 @@ function captureOfflineWork() {
 function mergeOfflineWork(entries) {
   const parse = (v, fallback) => { try { const x = JSON.parse(v); return x == null ? fallback : x; } catch (e) { return fallback; } };
   const byName = (list, keyOf) => { const seen = new Set(); return list.filter(item => { const k = keyOf(item); if (!k || seen.has(k)) return false; seen.add(k); return true; }); };
+  // (the cloud's and this device's import histories, before they're merged:
+  // an import made here before the cloud's came down was taken as a first
+  // one, no changes — "c unfollowed you" never said anywhere)
+  const hist = new Map(entries.filter(([k]) => /^import_history_/.test(k)).map(([k, v]) => { const c = storageGet(k); return [k.slice('import_history_'.length), { mine: parse(v, []), cloud: c === v ? [] : parse(c, []) }]; }));
   entries.forEach(([key, value]) => {
     // (the download only writes what the cloud has: a key it left alone is
     // still this device's own value — merged with itself, an account added
@@ -8758,6 +8767,25 @@ function mergeOfflineWork(entries) {
       // an import made here since is the last now, so they go — they showed
       // old changes. One made here with changes of its own puts them back.)
       if (mine.length && !entries.some(([k]) => k === `import_diff_${key.slice('import_log_'.length)}`)) storageRemove(`import_diff_${key.slice('import_log_'.length)}`);
+      // The first import made here, compared with the cloud's last one
+      const h = hist.get(key.slice('import_log_'.length));
+      const prev = h && h.cloud[h.cloud.length - 1], first = h && h.mine.length === 1 && h.mine[0];
+      if (mine.length && have.length && mine[0].changes == null && prev && prev.followingList && first && first.followingList) {
+        const side = (x, k, list) => (x[`has${k}`] !== undefined ? !!x[`has${k}`] : (list || []).length > 0);
+        const hadF = side(prev, 'F', prev.followingList) && side(first, 'F', first.followingList);
+        const hadR = side(prev, 'R', prev.followersList) && side(first, 'R', first.followersList);
+        const pf = new Set(prev.followingList), pr = new Set(prev.followersList || []), nf = new Set(first.followingList), nr = new Set(first.followersList || []);
+        const d = {
+          date: mine[0].date, since: prev.date,
+          lostFollowers: hadR ? (prev.followersList || []).filter(n => !nr.has(n)) : [],
+          newFollowers: hadR ? (first.followersList || []).filter(n => !pr.has(n)) : [],
+          stoppedFollowing: hadF ? prev.followingList.filter(n => !nf.has(n)) : [],
+          startedFollowing: hadF ? first.followingList.filter(n => !pf.has(n)) : []
+        };
+        mine[0].changes = { lost: d.lostFollowers, gained: d.newFollowers, stopped: d.stoppedFollowing, started: d.startedFollowing };
+        storageSet(key, JSON.stringify([...have, ...mine]));
+        if (mine.length === 1) storageSet(`import_diff_${key.slice('import_log_'.length)}`, JSON.stringify(d));
+      }
       if (moves.length && window.igFeatures && window.igFeatures.renumberKept) window.igFeatures.renumberKept(key.slice('import_log_'.length), moves);
     } else {
       storageSet(key, value); // the lists imported here, this device's choice of account: newer
@@ -8845,13 +8873,15 @@ async function pullFromCloudNow(uploadLocalFirst, stillWanted) {
   try {
     const { data, error } = await supabaseClient
       .from('checker_data')
-      .select('starred, unfollowed')
+      .select('starred, unfollowed, updated_at')
       .eq('user_id', currentUser.id)
       .maybeSingle();
 
     if (error) throw error;
     if (stillWanted && !stillWanted()) return false;
     if (data) noteCloudBytes(data.starred, data.unfollowed);
+    cloudSeenAt = data ? cloudStamp(data.updated_at) : null;
+    if (!mergingCloud) touched.clear();
 
     if (data) {
       let rawStarred = data.starred || [];
@@ -9001,6 +9031,7 @@ function clearLocalAccountData() {
   });
   ['instagram_accounts', 'selected_instagram_account', 'last_active_instagram_account',
    'selected_username', 'demo_was_selected', CLOUD_DIRTY_KEY, LOCAL_DATA_OWNER_KEY].forEach(storageRemove);
+  touched.clear(); cloudSeenAt = null; // (the next person's cloud copy is their own)
   // Their settings too (google drive's sync among them: the next person
   // here was "synced today", with their drive) — all but the theme
   CLOUD_PREFS.filter(k => k !== 'theme' && k !== 'theme_at').forEach(storageRemove);
@@ -9152,9 +9183,124 @@ async function refreshFromCloud() {
 }
 window.addEventListener('pagehide', () => { flushCloudPush(); });
 
+// Another device's upload since this one last loaded or saved: this one's
+// copy was put over it whole (an import made there, a whole account, gone).
+// Now its changes are merged into the cloud's first, key by key, by what
+// each was before this device changed it (touched): lists both changed keep
+// what each side added and drop what each removed, imports made on both are
+// all kept, a list both re-imported the newer import's.
+let cloudSeenAt = null; // (when the cloud copy this device has was saved, ms)
+let mergingCloud = false;
+const touched = new Map(); // key → its value before this device changed it (null: none)
+const cloudStamp = (at) => { const t = at ? Date.parse(at) : NaN; return Number.isFinite(t) ? t : null; };
+const TOUCH_KEY = /^(following_users_|followers_users_|unfollowed_users|starred_users|import_|extra_lists_|list_reset_|hidden_users_|instagram_accounts$)/;
+noteTouch = (key) => {
+  if (isSyncingFromCloud || touched.has(key) || !TOUCH_KEY.test(key)) return;
+  const was = memoryStore.get(key);
+  touched.set(key, was === undefined ? null : was);
+};
+async function cloudChangedElsewhere() {
+  if (cloudSeenAt === null) return false;
+  const { data, error } = await supabaseClient.from('checker_data').select('updated_at').eq('user_id', currentUser.id).maybeSingle();
+  if (error) throw error;
+  const at = data ? cloudStamp(data.updated_at) : null;
+  return at !== null && at !== cloudSeenAt;
+}
+async function mergeCloudFirst() {
+  const parse = (v, fallback) => { if (v == null) return fallback; try { const x = JSON.parse(v); return x == null ? fallback : x; } catch (e) { return fallback; } };
+  const sel = state.selectedAccountUsername;
+  if (sel && sel.toLowerCase() !== DEMO_ID) {
+    // (what's on screen counts: written out as the upload would)
+    const k = sel.toLowerCase();
+    storageSet(`following_users_${k}`, JSON.stringify(state.following));
+    storageSet(`followers_users_${k}`, JSON.stringify(state.followers));
+    storageSet(`unfollowed_users_${k}`, JSON.stringify(state.unfollowed));
+    storageSet(`starred_users_${k}`, JSON.stringify(state.starred));
+  }
+  const mine = new Map([...touched.keys()].map(k => [k, memoryStore.has(k) ? memoryStore.get(k) : null]));
+  const base = new Map(touched);
+  const preLog = new Map([...memoryStore.keys()].filter(k => k.startsWith('import_log_')).map(k => [k, memoryStore.get(k)]));
+  mergingCloud = true;
+  let loaded;
+  try { loaded = await pullFromCloudNow(false, null); } finally { mergingCloud = false; }
+  if (loaded === false) return false;
+  // (the cloud's copy is what this device's changes are measured from now)
+  mine.forEach((_, key) => touched.set(key, memoryStore.has(key) ? memoryStore.get(key) : null));
+  isSyncingFromCloud = true; // (the merge's own writes are the cloud's + this device's: not new changes)
+  try {
+    const lastDate = (log) => (log || []).reduce((m, e) => Math.max(m, (e && e.date) || 0), 0);
+    // An item kept: on both sides, or added on one (not in what this device had before)
+    const setMerge = (m, c, b, keyOf) => {
+      const bk = new Set(b.map(keyOf)), ck = new Set(c.map(keyOf)), mk = new Set(m.map(keyOf));
+      const out = [], seen = new Set();
+      const add = (x) => { const k = keyOf(x); if (!k || seen.has(k)) return; seen.add(k); out.push(x); };
+      m.forEach(x => { const k = keyOf(x); if (ck.has(k) || !bk.has(k)) add(x); });
+      c.forEach(x => { const k = keyOf(x); if (!bk.has(k) && !mk.has(k)) add(x); });
+      return out;
+    };
+    const nameOf = (u) => String((u && (u.username || u.originalUsername || u)) || '').toLowerCase();
+    mine.forEach((value, key) => {
+      const was = base.get(key);
+      const cloud = memoryStore.has(key) ? memoryStore.get(key) : null;
+      if (cloud === was) { if (value === null) memoryStore.delete(key); else memoryStore.set(key, value); return; } // (only changed here)
+      if (value === null) return; // (removed here, changed there: the cloud's)
+      if (value === was) return; // (not really changed here: the cloud's)
+      if (key === 'instagram_accounts') {
+        memoryStore.set(key, JSON.stringify(setMerge(parse(value, []), parse(cloud, []), parse(was, []), nameOf)));
+      } else if (/^(unfollowed|starred)_users|^hidden_users_/.test(key)) {
+        memoryStore.set(key, JSON.stringify(setMerge(parse(value, []), parse(cloud, []), parse(was, []), nameOf)));
+      } else if (/^import_log_/.test(key)) {
+        const acct = key.slice('import_log_'.length);
+        const have = parse(cloud, []), b = parse(was, []);
+        const same = (x, y) => x && y && x.n === y.n && x.date === y.date;
+        const fresh = parse(value, []).filter(x => !b.some(y => same(x, y)) && !have.some(y => same(x, y)));
+        let next = have.reduce((max, x) => Math.max(max, x.n || 0), 0);
+        const moves = [];
+        const added = fresh.map(x => { const n = ++next; if (n !== x.n) moves.push([x.n, n]); return { ...x, n, full: n === 1 || n % 5 === 0 }; });
+        memoryStore.set(key, JSON.stringify([...have, ...added].sort((x, y) => (x.n || 0) - (y.n || 0))));
+        if (moves.length && window.igFeatures && window.igFeatures.renumberKept) window.igFeatures.renumberKept(acct, moves);
+      } else if (/^import_history_/.test(key)) {
+        const have = parse(cloud, []), b = new Set(parse(was, []).map(h => h && h.date));
+        const dates = new Set(have.map(h => h && h.date));
+        const merged = [...have, ...parse(value, []).filter(h => h && !b.has(h.date) && !dates.has(h.date))].sort((x, y) => (x.date || 0) - (y.date || 0));
+        merged.slice(0, -1).forEach(h => { delete h.followingList; delete h.followersList; });
+        memoryStore.set(key, JSON.stringify(merged.slice(-24)));
+      } else {
+        // The lists and their import's own details: the newer import's
+        const acct = (/^(?:following_users_|followers_users_|import_diff_|import_date_|import_at_)(.+)$/.exec(key) || [])[1];
+        if (acct) {
+          const logKey = `import_log_${acct}`;
+          const pre = parse(preLog.get(logKey), []);
+          const b = base.has(logKey) ? parse(base.get(logKey), []) : pre;
+          const inList = (list) => (x) => list.some(y => y && x && y.n === x.n && y.date === x.date);
+          const myNew = pre.filter(x => !inList(b)(x));
+          const cloudNew = parse(memoryStore.get(logKey), []).filter(x => !inList(pre)(x));
+          if (lastDate(cloudNew) > lastDate(myNew)) return; // (imported there since, after any here: the cloud's)
+        }
+        memoryStore.set(key, value); // (anything else: this device's, the newer change)
+      }
+    });
+    state.instagramAccounts = parse(memoryStore.get('instagram_accounts'), []);
+    normalizeInstagramAccounts();
+    const still = sel && state.instagramAccounts.find(a => a.originalUsername.toLowerCase() === sel.toLowerCase());
+    loadAccountData(still ? still.originalUsername : (state.selectedAccountUsername || null));
+  } finally { isSyncingFromCloud = false; }
+  try { renderAccountChips(false); } catch (e) {}
+  const f = window.igFeatures;
+  if (f && f.resetUndo) f.resetUndo();
+  if (f && f.refreshView) f.refreshView();
+  if (f && f.refreshToolbar) f.refreshToolbar();
+  return true;
+}
+
 async function pushToCloudNow() {
   if (!supabaseClient || !currentUser || !cloudReady) return false;
+  try {
+    if (await cloudChangedElsewhere() && !(await mergeCloudFirst())) { retryCloudPushLater(); return false; }
+  } catch (err) { console.error('Error checking the cloud copy:', err); retryCloudPushLater(); return false; }
+  if (!supabaseClient || !currentUser || !cloudReady) return false;
   const gen = cloudChangeGen; // the changes this upload carries
+  const carried = new Set(touched.keys());
 
   try {
     const accountDataMap = {};
@@ -9248,16 +9394,22 @@ async function pushToCloudNow() {
 
     const cloudStarred = [metaHeader, ...allStarredArray];
 
-    const { error } = await supabaseClient
+    const savedAt = new Date().toISOString();
+    const up = supabaseClient
       .from('checker_data')
       .upsert({
         user_id: currentUser.id,
         starred: cloudStarred,
         unfollowed: allUnfollowedArray,
-        updated_at: new Date().toISOString()
+        updated_at: savedAt
       });
+    // (the time as the cloud keeps it — one set there on its own is never
+    // taken for another device's save)
+    const { data: saved, error } = await (up && typeof up.select === 'function' ? up.select('updated_at').maybeSingle() : up);
 
     if (error) throw error;
+    cloudSeenAt = cloudStamp((saved && saved.updated_at) || savedAt);
+    carried.forEach(k => touched.delete(k)); // (what changed since goes up next)
     noteCloudBytes(cloudStarred, allUnfollowedArray);
     dropDeviceCopy(); // the cloud has it all now
     if (storageGet(CLOUD_DIRTY_KEY) === currentUser.id && !hasPendingCloudPush() && gen === cloudChangeGen) {
