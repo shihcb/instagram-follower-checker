@@ -3590,7 +3590,7 @@ function slideChipsFromPreviousRects(previousRects) {
       // (a new one, fading in: held where it lands while the ones before it
       // ease to their widths, not pushed along by them)
       const w = after.width / ((after.width / chip.offsetWidth) || 1);
-      if (Math.abs(shift) >= 0.5) moved.push([chip, -shift, 0, w, w]);
+      if (Math.abs(shift) >= 0.5) moved.push([chip, 0, 0, 0, w]); // (its room opens as the others give theirs: never laid over them)
       return;
     }
     // Visual -> layout px (the guest preview's grid is scaled down).
@@ -3607,6 +3607,17 @@ function slideChipsFromPreviousRects(previousRects) {
   });
   if (moved.length === 0 || typeof moved[0][0].animate !== 'function') return;
   moved.forEach(([chip, dx, dy, w0, w1]) => {
+    if (!previousRects.has(chip.getAttribute('data-account-name'))) {
+      // (a new one: its room — gap, padding, border and all — opens from
+      // nothing as the others give theirs, so it's never laid over them)
+      const cs = getComputedStyle(chip);
+      const gap = parseFloat(getComputedStyle(chip.parentNode).columnGap) || 0;
+      chip.animate([
+        { width: '0px', minWidth: '0px', paddingLeft: '0px', paddingRight: '0px', borderLeftWidth: '0px', borderRightWidth: '0px', marginLeft: `${-gap}px`, flexShrink: 0, flexGrow: 0 },
+        { width: `${w1}px`, minWidth: '0px', paddingLeft: cs.paddingLeft, paddingRight: cs.paddingRight, borderLeftWidth: cs.borderLeftWidth, borderRightWidth: cs.borderRightWidth, marginLeft: '0px', flexShrink: 0, flexGrow: 0 }
+      ], { duration: CHIP_EXIT_MS, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' });
+      return;
+    }
     const sized = Math.abs(w0 - w1) >= 0.5 || !previousRects.has(chip.getAttribute('data-account-name'));
     chip.animate([
       { transform: `translate(${dx}px, ${dy}px)`, ...(sized ? { width: `${w0}px`, flexShrink: 0, flexGrow: 0 } : {}) },
