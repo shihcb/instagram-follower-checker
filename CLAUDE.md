@@ -135,6 +135,14 @@ redrawn every frame dropped a tab push's frames on a phone, Nov 27, 2026). With 
 phone's Reduce Motion on, everything goes straight to where it's headed
 (spinners keep turning). These come from the financial dashboard.
 
+## Keyboard focus and chip names (the owner's, Dec 18, 2026)
+
+- Tab shows a 2px outline in the text colour on what's focused, following its
+  corners (`:focus-visible`, never on a tap or click, never on a field) — the
+  dashboard the same.
+- Account chips keep "…" when they don't all fit (only the last one gives way
+  first) — the owner said no to gliding them; usernames in rows still glide.
+
 ## No circles
 
 Nothing is round: icon buttons, avatars, pills, badges, chips, the switch —
