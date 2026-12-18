@@ -2270,10 +2270,13 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
         target.style.top = '';
         altView._html = renderView(true);
       } else {
+        // (taken out and put back, a pane forgets how far its bars were scrolled: kept, or its tab bar leapt back to its start)
+        const scrolled = others.flatMap(p => [...p.querySelectorAll('.changes-nav')].filter(el => el.scrollLeft).map(el => [el, el.scrollLeft]));
         others.forEach(p => p.remove());
         renderView(false, true);
         target = altView.querySelector(':scope > .insights-pane');
         others.forEach(p => altView.appendChild(p));
+        scrolled.forEach(([el, x]) => { el.scrollLeft = x; });
       }
       altView.scrollTop = 0;
       incoming = [target];
