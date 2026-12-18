@@ -2474,7 +2474,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   // in (and a new sign after it, if there's still more).
   function wireRowsMore(root) {
     root.querySelectorAll('.rows-more[data-more-key]').forEach(el => {
-      if (el._loadMore) return;
+      if (el._loadMore || !el.parentNode.classList.contains('pending-list')) return; // (a sign's fading copy — captureGhost — is no list's: wired, it loaded rows into list 3's box)
       const entry = moreRows.get(el.dataset.moreKey);
       if (!entry) { el.remove(); return; }
       const list = el.parentNode;
