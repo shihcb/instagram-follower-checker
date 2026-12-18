@@ -9653,9 +9653,18 @@ function updateStorageProgressBarNow() {
   const fillEl = document.getElementById('storage-progress-fill');
   const usedEl = document.getElementById('storage-used-bytes');
 
-  if (percentageEl) swapText(percentageEl, percentageText);
+  // (counted, as the dashboard's storage figures are: countTo)
+  if (percentageEl) { const to = Math.round(percentage * 100); const from = percentageEl._v != null ? percentageEl._v : to; percentageEl._v = to; countTo(percentageEl, from, to, (v) => `${(v / 100).toFixed(2)}%`); }
   if (fillEl) { fillEl.style.width = `${Math.min(percentage, 100)}%`; fillEl.classList.toggle('full', percentage >= 100); } // (full: red, the dashboard's)
-  if (usedEl) swapText(usedEl, `${usedText} used`);
+  if (usedEl) {
+    // (its kb counted too: the figure in a span of its own, built from the words on show)
+    let n = usedEl.querySelector(':scope > .used-n');
+    const was = !n && /^([\d,]+\.\d) kb used$/.exec(usedEl.textContent);
+    if (was) { n = document.createElement('span'); n.className = 'used-n'; n.textContent = was[1]; n._v = Math.round(parseFloat(was[1].replace(/,/g, '')) * 10); usedEl.replaceChildren(n, ' kb used'); }
+    const kb = (v) => (v / 10).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    if (totalBytes > 1024 && n) { const to = Math.round(totalBytes / 102.4), from = n._v; n._v = to; countTo(n, from, to, kb); }
+    else swapText(usedEl, `${usedText} used`);
+  }
 }
 
 // -------------------------------------------------------------

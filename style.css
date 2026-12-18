@@ -6009,9 +6009,14 @@ select,
    no longer blur what's under them (that was slow), and the see-through
    tint alone let the page behind show through (text readable in dark). */
 .modal-overlay .account-modal-card,
-.modal-overlay .confirm-modal-box {
+.modal-overlay .confirm-modal-box,
+.love-card,
+[data-theme="dark"] .love-card {
   background: linear-gradient(var(--card-bg), var(--card-bg)), var(--bg-color) !important;
 }
+/* (the love note a window as the rest: solid, their hairline — it was see-through, grey over the dimmed page) */
+.love-card,
+[data-theme="dark"] .love-card { border-color: var(--card-border); }
 
 /* -------------------------------------------------------------
  * List 3's results tab: its own switcher (unfollowers, pending requests,

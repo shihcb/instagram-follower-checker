@@ -1295,7 +1295,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     const signIn = driveSignIn(); // first, while it's still the tap
     driveSync = { diffs: {}, unsaved: 0, why: '' };
     const bar = startDriveBar();
-    let said = null;
+    let said = null, failed = false;
     // Logged out meanwhile (or someone else in): it stops at once — what it
     // was bringing in used to land after the log-out, in the next person's
     const sync = driveSync;
@@ -1423,10 +1423,11 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       console.error('[features] google drive sync failed:', err);
       if (imported) pushToCloud();
       showToast('google drive couldn’t be synced', 'retry', syncDrive, { duration: 10000 });
+      failed = true; // (its fill fades from where it is — never to the end as if it had worked: the dashboard's stop(said, ok))
       said = 'couldn’t be synced'; // (on its button: a failed sync looked done — the bar filled and went back to "sync now")
     } finally {
       if (driveSync === sync) driveSync = null; // (logged out: already let go, and maybe the next person's own since)
-      bar.stop(said);
+      bar.stop(said, !failed);
       // Back to the account you were on (a sync that failed partway too)
       if (imported && shown && currentUser && currentUser.id === uid && state.selectedAccountUsername !== shown) {
         try { ensureAccountSelected(shown); } catch (e) {}
@@ -1494,11 +1495,13 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     btn._barTick = tick;
     return {
       stage(text, frac) { words = text; reached = Math.max(reached, frac || 0); paint(); },
-      async stop(said = null) {
+      async stop(said = null, ok = true) {
         clearInterval(tick);
-        fill.style.transition = `width ${MOTION.duration}ms ${MOTION.easing}`;
-        fill.style.width = '100%';
-        await new Promise(r => setTimeout(r, MOTION.duration));
+        if (ok) {
+          fill.style.transition = `width ${MOTION.duration}ms ${MOTION.easing}`;
+          fill.style.width = '100%';
+          await new Promise(r => setTimeout(r, MOTION.duration));
+        } else { const w = getComputedStyle(fill).width; fill.style.transition = 'none'; fill.style.width = w; }
         if (!mine()) return;
         swapText(label, said || 'sync now');
         if (said) btn._said = setTimeout(() => { btn._said = null; if (label.textContent === said) swapText(label, 'sync now'); }, 3500);
