@@ -5111,7 +5111,7 @@ button:focus-visible,
 #list-unfollowers.select-mode .user-meta,
 .results-extra.select-mode .user-meta {
   max-width: 0;
-  margin-left: -8px; /* (the row's gap) */
+  margin-left: -12px; /* (the row's gap, and its own 4px of room for the focus ring: .user-meta's margin above) */
 }
 #list-unfollowers .user-row.multi-selected,
 .results-extra .user-row.multi-selected {
