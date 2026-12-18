@@ -1241,13 +1241,19 @@ function captureGhost(el) {
     display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', pointerEvents: 'none', zIndex: '3'
   });
   ghost.style.setProperty('padding', getComputedStyle(el).padding, 'important');
-  return () => {
+  // (a copy still fading, redrawn over: carries on from where it's drawn — restarted, it came back whole)
+  const left = el._fadeEnds ? Math.max(0, el._fadeEnds - performance.now()) : EMPTY_FADE.duration;
+  const from = el._fadeEnds ? +getComputedStyle(el).opacity : 1;
+  const play = () => {
     if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
     host.appendChild(ghost);
+    ghost._fadeEnds = performance.now() + left;
     const drop = () => ghost.remove();
-    ghost.animate([{ opacity: 1 }, { opacity: 0 }], { ...EMPTY_FADE, fill: 'forwards' }).finished.then(drop, drop);
-    setTimeout(drop, 800);
+    ghost.animate([{ opacity: from }, { opacity: 0 }], { ...EMPTY_FADE, duration: left, fill: 'forwards' }).finished.then(drop, drop);
+    setTimeout(drop, left + 350);
   };
+  play.left = left;
+  return play;
 }
 function fadeEmptyIn(el, delay = 0) {
   if (el && typeof el.animate === 'function') el.animate([{ opacity: 0 }, { opacity: 1 }], { ...EMPTY_FADE, delay, fill: 'backwards' });
@@ -1298,7 +1304,7 @@ function cancelPanelEntry(listEl) {
   const cancel = pendingPanelEntries.get(listEl);
   if (cancel) cancel();
 }
-function enterAfterEmptyFades(listEl, scrollItems, startHeight) {
+function enterAfterEmptyFades(listEl, scrollItems, startHeight, wait = EMPTY_FADE.duration) {
   listEl.style.height = `${startHeight}px`;
   scrollItems.style.visibility = 'hidden';
   const reveal = () => {
@@ -1312,7 +1318,7 @@ function enterAfterEmptyFades(listEl, scrollItems, startHeight) {
     if (!scrollItems.isConnected) return;
     animatePanelHeightChange(listEl, listEl.classList.contains('show'), startHeight);
     animateResultsReentry(scrollItems, new Map(), new Map(), { rowSelector: '.parsed-item' });
-  }, EMPTY_FADE.duration);
+  }, wait);
   pendingPanelEntries.set(listEl, reveal);
 }
 
@@ -1419,7 +1425,7 @@ function updateUnfollowedUI(enteringUsername) {
     if (fadeOldEmpty) fadeOldEmpty();
     const scrollItems = listEl.querySelector('.dropdown-scroll-items');
     if (fadeOldEmpty && scrollItems) {
-      enterAfterEmptyFades(listEl, scrollItems, startHeight);
+      enterAfterEmptyFades(listEl, scrollItems, startHeight, fadeOldEmpty.left);
     } else {
       animatePanelHeightChange(listEl, wasShown, startHeight);
       if (wasShown && scrollItems) {
@@ -1545,7 +1551,7 @@ function updateStarredUI(enteringUsername) {
     if (fadeOldEmpty) fadeOldEmpty();
     const scrollItems = listEl.querySelector('.dropdown-scroll-items');
     if (fadeOldEmpty && scrollItems) {
-      enterAfterEmptyFades(listEl, scrollItems, startHeight);
+      enterAfterEmptyFades(listEl, scrollItems, startHeight, fadeOldEmpty.left);
     } else {
       animatePanelHeightChange(listEl, wasShown, startHeight);
       if (wasShown && scrollItems) {
