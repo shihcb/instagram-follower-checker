@@ -227,10 +227,16 @@ a:active {
 /* Keyboard focus (Tab) shows an outline on what's focused, following its
    corners — the owner's, Dec 18, 2026; never on a tap or a click (:focus-visible),
    and never on a field (the dashboard's: no ring on fields) */
-:focus-visible:not(input):not(textarea):not(select) {
+:focus-visible:not(input):not(textarea):not(select):not(#_),
+.switch:has(input:focus-visible) .slider:not(#_) {
   outline: 2px solid var(--text-main) !important;
   outline-offset: 2px;
 }
+/* (a username row's parts clip what's outside them: their clip widened by the ring's 4px, nothing moved) */
+.user-row .user-info, .user-row .user-details, .user-row .user-meta { padding: 4px; margin: -4px; }
+.user-row :focus-visible:not(#_) { border-radius: var(--r-sm); }
+/* (a menu's items fill a box that clips them: drawn inside their edge) */
+.dropdown-item-btn:focus-visible:not(#_) { outline-offset: -2px; }
 
 html {
   font-size: 16px !important;
