@@ -6210,6 +6210,19 @@ window.indicatorBetween = (...a) => indicatorBetween(...a); // (the swipe in fea
 // tabs and then swung forward — the choppy part of the switch.
 const instructionsEase = cubicBezierEasing(0.3, 0.15, 0.1, 1); // the highlight's (IND_EASE)
 let instructionsInstant = false; // opening: jump straight there
+// A tab reached with the keyboard (Tab) that's partly off its bar glides
+// into view on the bar's own scroll — the browser left a half-hidden one
+// under the bar's faded edge, its outline cut
+document.addEventListener('focusin', (e) => {
+  const t = e.target, bar = t && t.closest && t.closest('.instructions-steps-nav');
+  if (!bar) return;
+  requestAnimationFrame(() => {
+    if (!t.matches(':focus-visible')) return;
+    const q = t.getBoundingClientRect(), w = bar.getBoundingClientRect(), pad = 32;
+    const d = q.left < w.left + pad ? q.left - w.left - pad : q.right > w.right - pad ? q.right - w.right + pad : 0;
+    if (Math.abs(d) > 0.5) scrollInstructionsNav(bar, bar.scrollLeft + d);
+  });
+});
 function scrollInstructionsNav(nav, target) {
   const max = nav.scrollWidth - nav.clientWidth;
   const end = Math.max(0, Math.min(max, target));
