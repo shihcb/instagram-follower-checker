@@ -1868,7 +1868,7 @@ body.hide-shortcuts #keyboard-hints {
   min-width: 72px; /* (a few letters always shown: the last one shrank to nothing and the others ran past list 3's edge) */
 }
 .account-chips-list .account-chip:last-child {
-  flex-shrink: 100; /* gives way first; ends at list 3's edge, never past it */
+  flex-shrink: 100000; /* gives way first, all of it (by 100, the others still gave a fraction of a pixel and showed "…"); ends at list 3's edge, never past it */
 }
 /* A chip easing to a renamed width (renderAccountChips). */
 .account-chip.chip-resizing {

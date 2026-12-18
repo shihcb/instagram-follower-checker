@@ -3612,10 +3612,13 @@ function slideChipsFromPreviousRects(previousRects) {
       // nothing as the others give theirs, so it's never laid over them)
       const cs = getComputedStyle(chip);
       const gap = parseFloat(getComputedStyle(chip.parentNode).columnGap) || 0;
-      chip.animate([
+      chip.classList.add('chip-resizing'); // (its words clipped while its room opens, never "@t…")
+      const grow = chip.animate([
         { width: '0px', minWidth: '0px', paddingLeft: '0px', paddingRight: '0px', borderLeftWidth: '0px', borderRightWidth: '0px', marginLeft: `${-gap}px`, flexShrink: 0, flexGrow: 0 },
         { width: `${w1}px`, minWidth: '0px', paddingLeft: cs.paddingLeft, paddingRight: cs.paddingRight, borderLeftWidth: cs.borderLeftWidth, borderRightWidth: cs.borderRightWidth, marginLeft: '0px', flexShrink: 0, flexGrow: 0 }
       ], { duration: CHIP_EXIT_MS, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' });
+      const done = () => chip.classList.remove('chip-resizing');
+      grow.finished.then(done, done);
       return;
     }
     const sized = Math.abs(w0 - w1) >= 0.5 || !previousRects.has(chip.getAttribute('data-account-name'));
