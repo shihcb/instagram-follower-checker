@@ -3220,6 +3220,7 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
   let invalidFiles = [];
   let validFilesToProcess = [];
   const unnamed = [];
+  let checkedOld = false; // (asked about already: one question, never two in a row)
 
   for (const file of files) {
     const nameLower = file.name.toLowerCase();
@@ -3372,6 +3373,22 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
     // owner's, Dec 23, 2026: "notice when something looks off and say so").
     // Not on a google drive sync: no one there to answer.
     if (!fromDrive) {
+      // An export older than the lists here (an old zip picked again) is
+      // asked about before it puts them back to then: it's missing the
+      // follows dated after it that the lists here have — 3 or more, so one
+      // who followed and left since never asks (google drive already skips
+      // an export older than the latest import; one picked by hand didn't —
+      // the owner's, Dec 23, 2026).
+      const ms = (u) => (u && u.timestamp ? new Date(u.timestamp).getTime() : NaN);
+      const sides = ['followers', 'following'].filter(type => mainFiles.some(item => item.type === type) && !partial[type]);
+      const newest = Math.max(-Infinity, ...sides.flatMap(type => mainFiles.filter(item => item.type === type).flatMap(item => item.parsed.map(ms))).filter(Number.isFinite));
+      if (Number.isFinite(newest)) {
+        const inFile = new Set(mainFiles.flatMap(item => item.parsed.map(u => `${item.type}:${u.username}`)));
+        const after = sides.flatMap(type => (type === 'following' ? state.following : state.followers)
+          .filter(u => ms(u) > newest + 24 * 60 * 60 * 1000 && !inFile.has(`${type}:${u.username}`)));
+        if (after.length >= 3 && !(await showSiteConfirm('import an older export?', `it’s missing ${fmtNum(after.length)} follows from after ${formatDate(newest)} — your lists would go back to then`, 'import', 'cancel'))) return false;
+        if (after.length >= 3) checkedOld = true;
+      }
       const odd = [];
       for (const type of ['followers', 'following']) {
         const ofType = mainFiles.filter(item => item.type === type);
@@ -3380,7 +3397,7 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
         const got = new Set(ofType.flatMap(item => item.parsed.map(u => u.username))).size;
         if (have >= 50 && (got < have * 0.67 || got > have * 1.4)) odd.push(`${type} ${fmtNum(got)} — you had ${fmtNum(have)}`);
       }
-      if (odd.length && !(await showSiteConfirm('import these lists?', `${odd.join(' · ')} — they may be another account’s or cut short`, 'import', 'cancel'))) return false;
+      if (odd.length && !checkedOld && !(await showSiteConfirm('import these lists?', `${odd.join(' · ')} — they may be another account’s or cut short`, 'import', 'cancel'))) return false;
     }
     // (a whole export has its recently-unfollowed file too: it's still whole)
     const anyPartial = partial.following || partial.followers || (unfollowedFiles.length > 0 && !mainFiles.length);
