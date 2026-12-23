@@ -3092,9 +3092,16 @@ function exportRangeStart(text) {
 }
 // A list from such an export is only what's new since its start (some come
 // whole all the same — following does: then it has accounts from before).
-function isPartialList(text, parsed) {
+// `have`: how many the list here holds now. A list from such an export far
+// shorter than it is only what's new; one about as long is whole — an
+// "all time" export says it was requested from a start too (the account's
+// first day), and every follower came after it: its whole list was added to
+// list 2, never replacing it, so no one ever left and "unfollowed you" and
+// its history stood still for weeks (the owner's, Dec 23, 2026).
+function isPartialList(text, parsed, have = 0) {
   const start = exportRangeStart(text);
   if (start === null) return false;
+  if (have > 0 && parsed.length >= have / 2) return false;
   return !parsed.some(u => u.timestamp && new Date(u.timestamp).getTime() < start - 24 * 60 * 60 * 1000);
 }
 
@@ -3308,7 +3315,10 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
     for (const type of ['following', 'followers']) {
       const ofType = mainFiles.filter(item => item.type === type);
       if (!ofType.length) continue;
-      partial[type] = ofType.every(item => exportRangeStart(item.text) !== null && isPartialList(item.text, item.parsed));
+      const have = (type === 'following' ? state.following : state.followers).length;
+      // (a list split in files — followers_1, followers_2 … — counted together)
+      const total = ofType.reduce((sum, item) => sum + ((item.parsed && item.parsed.length) || 0), 0);
+      partial[type] = ofType.every(item => exportRangeStart(item.text) !== null && isPartialList(item.text, item.parsed, have)) && have > 0 && total < have / 2; // (nothing here yet: nothing to add to — taken whole, never said to be partial)
     }
     // (the start of a date-range export's followers — only who followed you since then is in it: no one who left can be
     // found from it. Said after the import: it was added to list 2 quietly, and "unfollowed you" and its history stayed
