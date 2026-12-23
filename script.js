@@ -3090,6 +3090,33 @@ function exportRangeStart(text) {
   const t = m ? Date.parse(m[1]) : NaN;
   return Number.isFinite(t) ? t : null;
 }
+// Which of the two lists a file is, by what's in it — never only by its
+// name: a file renamed, saved twice ("followers (2).json"), or one list's
+// file named as the other's was taken for whatever its name said (the
+// owner's, Dec 23, 2026: "read the file the way a person would"). JSON by
+// instagram's own keys (following.json is { relationships_following: … },
+// followers_1.json a bare list); HTML by its title or first heading. null:
+// it can't tell (a text copy, another of the export's files).
+function listKindOf(text) {
+  const t = String(text || '').trim();
+  if (!t) return null;
+  if (t[0] === '{' || t[0] === '[') {
+    let data;
+    try { data = JSON.parse(t); } catch (e) { return null; }
+    if (Array.isArray(data)) return data.some(x => x && Array.isArray(x.string_list_data)) ? 'followers' : null;
+    if (!data || typeof data !== 'object') return null;
+    const keys = Object.keys(data);
+    if (keys.includes('relationships_following')) return 'following';
+    if (keys.includes('relationships_followers')) return 'followers';
+    return null;
+  }
+  const head = (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(t) || /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(t) || [])[1];
+  const word = String(head || '').replace(/<[^>]*>/g, '').trim().toLowerCase();
+  if (/^following$/.test(word)) return 'following';
+  if (/^followers$/.test(word)) return 'followers';
+  return null;
+}
+
 // A list from such an export is only what's new since its start (some come
 // whole all the same — following does: then it has accounts from before).
 // `have`: how many the list here holds now. A list from such an export far
@@ -3192,6 +3219,7 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
   let importedFollowers = false;
   let invalidFiles = [];
   let validFilesToProcess = [];
+  const unnamed = [];
 
   for (const file of files) {
     const nameLower = file.name.toLowerCase();
@@ -3225,10 +3253,19 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
         validFilesToProcess.push({ file, type: 'following', isPending: false });
       } else if (nameLower === 'followers_1.html' || nameLower === 'followers.html' || nameLower === 'followers_1.txt' || nameLower === 'followers.txt' || nameLower.startsWith('followers_') || nameLower.startsWith('followers')) {
         validFilesToProcess.push({ file, type: 'followers', isPending: false });
+      } else if (/\.(html?|json)$/i.test(nameLower) && file.size < 50 * 1024 * 1024) {
+        unnamed.push(file); // (named otherwise: looked at for what's in it, below)
       } else {
         invalidFiles.push(file.name);
       }
     }
+  }
+  // A file whose name doesn't say which list it is: what's in it does.
+  for (const file of unnamed) {
+    let kind = null;
+    try { kind = listKindOf(await readFileText(file)); } catch (e) {}
+    if (kind) validFilesToProcess.push({ file, type: kind, isPending: false });
+    else invalidFiles.push(file.name);
   }
 
   if (validFilesToProcess.length > 0) {
@@ -3282,6 +3319,9 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
       const text = await readFileText(item.file);
       item.text = text;
       item.parsed = parseInput(text) || [];
+      // (the list its contents say it is, over what its name says)
+      const kind = listKindOf(text);
+      if (kind && kind !== item.type) item.type = kind;
     }
     const unreadable = mainFiles.filter(item => !item.parsed.length && (!item.text.trim() || /instagram\.com\/|string_list_data/.test(item.text)));
     if (unreadable.length) {
@@ -3325,6 +3365,23 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
     // empty for weeks — the owner's, Dec 23, 2026)
     followersSince = partial.followers ? Math.min(...mainFiles.filter(item => item.type === 'followers').map(item => exportRangeStart(item.text))) : null;
     mainFiles.forEach(item => { item.text = null; }); // (not kept: an export's lists can be big)
+    // A list far from the one here — a third gone, or 40% more — is asked
+    // about before it replaces it: another account's files, an export cut
+    // short, or one instagram was still making (Dec 7, 2026: 1,052 followers
+    // came in from the wrong files and went out again a minute later — the
+    // owner's, Dec 23, 2026: "notice when something looks off and say so").
+    // Not on a google drive sync: no one there to answer.
+    if (!fromDrive) {
+      const odd = [];
+      for (const type of ['followers', 'following']) {
+        const ofType = mainFiles.filter(item => item.type === type);
+        if (!ofType.length || partial[type]) continue;
+        const have = (type === 'following' ? state.following : state.followers).length;
+        const got = new Set(ofType.flatMap(item => item.parsed.map(u => u.username))).size;
+        if (have >= 50 && (got < have * 0.67 || got > have * 1.4)) odd.push(`${type} ${fmtNum(got)} — you had ${fmtNum(have)}`);
+      }
+      if (odd.length && !(await showSiteConfirm('import these lists?', `${odd.join(' · ')} — they may be another account’s or cut short`, 'import', 'cancel'))) return false;
+    }
     // (a whole export has its recently-unfollowed file too: it's still whole)
     const anyPartial = partial.following || partial.followers || (unfollowedFiles.length > 0 && !mainFiles.length);
     // Just one of the two lists (only following.json, say): the other is left
