@@ -3122,7 +3122,7 @@ async function processImportFiles(files, isFolderUpload = false, opts = {}) {
   importsRunning++;
   try { return await processImportFilesNow(files, isFolderUpload, opts); } finally { importsRunning--; }
 }
-async function processImportFilesNow(files, isFolderUpload = false, { username = null } = {}) {
+async function processImportFilesNow(files, isFolderUpload = false, { username = null, fromDrive = false } = {}) {
   if (!files || files.length === 0) return false;
   // Logged in, this user's data still on its way down (a reload with a
   // saved log-in): the import waits for it — made now, the download wrote
@@ -3141,6 +3141,7 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
   // A .zip (what Instagram sends): its files are used as if the folder
   // inside it was picked.
   let knownUsername = username;
+  let followersSince = null; // (a date-range export's followers: from when — below)
   let fromZip = false;
   let infoFile = null; // (kept with the saved import's files: its zip, uploaded again, knows its account)
   const zips = Array.from(files).filter(f => /\.zip$/i.test(f.name));
@@ -3309,6 +3310,10 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
       if (!ofType.length) continue;
       partial[type] = ofType.every(item => exportRangeStart(item.text) !== null && isPartialList(item.text, item.parsed));
     }
+    // (the start of a date-range export's followers — only who followed you since then is in it: no one who left can be
+    // found from it. Said after the import: it was added to list 2 quietly, and "unfollowed you" and its history stayed
+    // empty for weeks — the owner's, Dec 23, 2026)
+    followersSince = partial.followers ? Math.min(...mainFiles.filter(item => item.type === 'followers').map(item => exportRangeStart(item.text))) : null;
     mainFiles.forEach(item => { item.text = null; }); // (not kept: an export's lists can be big)
     // (a whole export has its recently-unfollowed file too: it's still whole)
     const anyPartial = partial.following || partial.followers || (unfollowedFiles.length > 0 && !mainFiles.length);
@@ -3401,6 +3406,10 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
       extraListsChanged();
     }
   }
+
+  // (not awaited: the import is done — its window open kept the next import waiting. Google drive's daily exports: not
+  // one window per export)
+  if (followersSince !== null && importedFollowers && !fromDrive) showSiteAlert('unfollowers couldn’t be found', `this export only has followers since ${formatDate(followersSince)} — export again with all time`);
 
   // Also when a whole folder had nothing usable (that used to fail silently).
   if (validFilesToProcess.length === 0 && (invalidFiles.length > 0 || isFolderUpload || fromZip)) {
