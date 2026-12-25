@@ -2519,6 +2519,7 @@ function reconcileUnfollowerRows(listEl, filtered, { animate, resumeTops, rename
   if (rowPop) leaving.forEach(row => listEl.insertBefore(row, listEl.firstChild));
   // Still-sliding-out rows stay (out of flow, so order doesn't matter).
   keptExits.forEach(row => { if (row.parentElement !== listEl) listEl.appendChild(row); });
+  takeExitSpacers(listEl, ordered.length - live.size);
   reindexUnfollowerRows();
 
   // --- READ: where everything is after it.
@@ -5552,6 +5553,15 @@ function dropExitSpacers(listEl) {
   listEl.querySelectorAll(':scope > .row-exit-spacer:not(.row-top-spacer)').forEach(el => el.remove());
 }
 
+// Rows that came back into a list (an undo, a search cleared): each takes
+// one removed row's leftover space at the end, so the list is as long as it
+// was — left there, every star-then-undo added a row of blank to scroll into.
+function takeExitSpacers(listEl, count) {
+  if (count <= 0) return;
+  const spacers = listEl.querySelectorAll(':scope > .row-exit-spacer[data-at-end]');
+  for (let i = 0; i < spacers.length && i < count; i++) spacers[i].remove();
+}
+
 function exitListRow(rowEl, onComplete, { shrinkBox, finalBoxHeight } = {}) {
   // A row already sliding out ignores any further attempt to remove it
   // again (rapid repeat clicks on the same button used to stack a second
@@ -5693,6 +5703,7 @@ function exitListRow(rowEl, onComplete, { shrinkBox, finalBoxHeight } = {}) {
     spacer.className = 'row-exit-spacer';
     spacer.setAttribute('aria-hidden', 'true');
     spacer.style.height = `${exitDistance}px`;
+    spacer.dataset.atEnd = '1'; // (the kind a row coming back takes: takeExitSpacers)
     container.appendChild(spacer);
   }
 
