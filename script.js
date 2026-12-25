@@ -6435,7 +6435,15 @@ document.addEventListener('focusin', (e) => {
       if (Math.abs(d) > 0.5) bar.scrollLeft = Math.max(0, Math.min(bar.scrollWidth - bar.clientWidth, bar.scrollLeft + d));
     });
   };
-  window.addEventListener('resize', () => { if (queued) return; queued = true; requestAnimationFrame(() => requestAnimationFrame(keep)); });
+  // (only when the width changed: a phone's address bar sliding away as the
+  // page scrolls is a resize too, and pulled back a bar scrolled by hand)
+  let width = window.innerWidth;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === width || queued) return;
+    width = window.innerWidth;
+    queued = true;
+    requestAnimationFrame(() => requestAnimationFrame(keep));
+  });
 })();
 function scrollInstructionsNav(nav, target) {
   const max = nav.scrollWidth - nav.clientWidth;
