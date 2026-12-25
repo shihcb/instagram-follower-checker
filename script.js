@@ -722,8 +722,12 @@ function safeProfileUrl(user) {
 
 // What's typed in a search box: lowercase, without the "@" the usernames
 // are shown with (searching "@name" found nothing).
+// (a profile link pasted in is its username: it found nothing)
 function searchQuery(input) {
-  return input ? input.value.trim().toLowerCase().replace(/^@+/, '') : '';
+  if (!input) return '';
+  const typed = input.value.trim().toLowerCase();
+  const link = /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)*instagram\.com\/(?:_u\/)?([a-z0-9._]{1,30})\/?(?:[?#].*)?$/.exec(typed);
+  return (link ? link[1] : typed).replace(/^@+/, '');
 }
 
 function normalizeUsername(username) {
