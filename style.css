@@ -8174,3 +8174,20 @@ body:has(#auth-dropdown.show) .row-select-bar {
 body.is-native #btn-upload-folder {
   display: none !important;
 }
+
+/* The instructions on a phone on its side (a short, wide window): each
+   step's picture and its words side by side — the picture alone filled the
+   window, the words below it out of sight until it was scrolled */
+@media (max-height: 520px) and (orientation: landscape) {
+  .instructions-steps > .instructions-step-pane {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .instructions-step-pane > .step-image-container {
+    width: 56%;
+  }
+  .instructions-step-pane > .instructions-step-list {
+    flex: 1;
+    min-width: 0;
+  }
+}
