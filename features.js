@@ -701,7 +701,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     }
   }
   async function cloudGet(key, ref) {
-    const { data, error } = await timeLimit(supabaseClient.storage.from(BUCKET).download(cloudPath(key, ref)), 120000);
+    const { data, error } = await timeLimit(supabaseClient.storage.from(BUCKET).download(cloudPath(key, ref)), 5 * 60 * 1000); // (a big zip on a slow line takes minutes: two were too few)
     if (error) throw error;
     return data;
   }

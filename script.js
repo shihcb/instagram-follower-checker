@@ -10198,8 +10198,35 @@ if (!IS_MAC) {
     });
   };
   [['auth-error-msg', 'alert'], ['auth-success-msg', 'status']].forEach(([id, role]) => { const el = document.getElementById(id); if (el) el.setAttribute('role', role); });
-  let timer = 0;
-  const later = () => { if (timer) return; timer = setTimeout(() => { timer = 0; sync(); }, 150); };
+  // (only for a change that touches a bar, a menu, a window or a field —
+  // a row sliding out or a name gliding changes classes on every frame, and
+  // each was answered with a walk of the page — and then only once the
+  // browser has a moment to spare, never in a frame of something moving)
+  const OURS = '.instructions-steps-nav, .dropdown-menu, .auth-dropdown, .modal-overlay';
+  const touches = (r) => {
+    const t = r.target;
+    if (r.type === 'attributes') {
+      // (a class set again as it was — the menus' are, on every action — is no change)
+      if (!(t.matches(OURS) || (t.parentElement && t.parentElement.matches('.instructions-steps-nav')))) return false;
+      const was = ` ${r.oldValue || ''} `, is = t.classList;
+      return ['show', 'hidden', 'active'].some(name => was.includes(` ${name} `) !== is.contains(name));
+    }
+    // (a bar's tabs rebuilt, a window's title set; a menu's own contents — a
+    // count ticking in the settings panel — say nothing new)
+    if (t.closest && t.closest('.instructions-steps-nav, .modal-overlay')) return true;
+    for (const n of r.addedNodes) {
+      if (n.nodeType !== 1 || n.classList.contains('user-row') || n.classList.contains('row-exit-spacer')) continue;
+      if (n.matches(OURS + ', input, textarea') || n.querySelector(OURS + ', input[placeholder], textarea[placeholder]')) return true;
+    }
+    return false;
+  };
+  const idle = typeof requestIdleCallback === 'function' ? (fn) => requestIdleCallback(fn, { timeout: 1000 }) : (fn) => setTimeout(fn, 150);
+  let waiting = false;
+  const later = (records) => {
+    if (waiting || !records.some(touches)) return;
+    waiting = true;
+    idle(() => { waiting = false; sync(); });
+  };
   sync();
-  new MutationObserver(later).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(later).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
 })();
