@@ -6418,6 +6418,25 @@ document.addEventListener('focusin', (e) => {
     if (Math.abs(d) > 0.5) scrollInstructionsNav(bar, bar.scrollLeft + d);
   });
 });
+// The window resized, or a phone turned on its side and back: a bar that had
+// room for every tab went back to its start, and narrowing again left the
+// tab that's picked — and its highlight — scrolled out of sight. Its tab is
+// brought back into view (at once: the bar itself just changed size).
+(() => {
+  let queued = false;
+  const keep = () => {
+    queued = false;
+    document.querySelectorAll('.instructions-steps-nav').forEach(bar => {
+      if (!bar.offsetWidth || bar.scrollWidth <= bar.clientWidth + 1) return;
+      const tab = bar.querySelector('.active');
+      if (!tab || !tab.offsetWidth) return;
+      const q = tab.getBoundingClientRect(), w = bar.getBoundingClientRect(), pad = 32;
+      const d = q.left < w.left ? q.left - w.left - pad : q.right > w.right ? q.right - w.right + pad : 0;
+      if (Math.abs(d) > 0.5) bar.scrollLeft = Math.max(0, Math.min(bar.scrollWidth - bar.clientWidth, bar.scrollLeft + d));
+    });
+  };
+  window.addEventListener('resize', () => { if (queued) return; queued = true; requestAnimationFrame(() => requestAnimationFrame(keep)); });
+})();
 function scrollInstructionsNav(nav, target) {
   const max = nav.scrollWidth - nav.clientWidth;
   const end = Math.max(0, Math.min(max, target));
