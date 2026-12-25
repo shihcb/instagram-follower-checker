@@ -109,9 +109,26 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
           // blank, for the whole half minute)
           const limit = /\/auth\/v1\/logout/.test(url) ? 4000 : Math.min(5 * 60 * 1000, 30000 + Math.round(size / 1024) * 40); // (at least ~25 kb a second)
           const stop = new AbortController();
-          const timer = setTimeout(() => stop.abort(), limit);
+          let timer = setTimeout(() => stop.abort(), limit);
           if (init.signal) { if (init.signal.aborted) stop.abort(); else init.signal.addEventListener('abort', () => stop.abort(), { once: true }); }
-          return fetch(input, { ...init, signal: stop.signal }).finally(() => clearTimeout(timer));
+          // (the whole answer, not just its first word: one that began and
+          // then stalled partway was waited on for ever all the same — the
+          // clock stopped once it had started. Its body is read here, piece
+          // by piece: half a minute without a piece and it's given up,
+          // however big — a big account's lists take as long as they take.)
+          return fetch(input, { ...init, signal: stop.signal }).then(async (res) => {
+            if ([101, 204, 205, 304].includes(res.status) || !res.body) return res;
+            const reader = res.body.getReader();
+            const pieces = [];
+            for (;;) {
+              clearTimeout(timer);
+              timer = setTimeout(() => stop.abort(), 30000);
+              const { done, value } = await reader.read();
+              if (done) break;
+              pieces.push(value);
+            }
+            return new Response(new Blob(pieces), { status: res.status, statusText: res.statusText, headers: res.headers });
+          }).finally(() => clearTimeout(timer));
         },
       },
     });
