@@ -2867,7 +2867,7 @@ html.hide-shortcuts .account-chip-badge {
   background: var(--btn-primary-bg) !important;
   color: var(--btn-primary-text) !important;
   border: 1px solid transparent !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06) !important;
+  box-shadow: none !important; /* (a black button has none, in a window least of all — this one kept a faint one the others had lost) */
 }
 
 .btn-danger-soft:disabled,
