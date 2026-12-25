@@ -3387,7 +3387,11 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
       // the owner's, Dec 23, 2026).
       const ms = (u) => (u && u.timestamp ? new Date(u.timestamp).getTime() : NaN);
       const sides = ['followers', 'following'].filter(type => mainFiles.some(item => item.type === type) && !partial[type]);
-      const newest = Math.max(-Infinity, ...sides.flatMap(type => mainFiles.filter(item => item.type === type).flatMap(item => item.parsed.map(ms))).filter(Number.isFinite));
+      // (found one by one: every date handed to Math.max at once was more
+      // than a browser takes — some 65,000 on an iphone, 125,000 on a
+      // computer — and a big account's export stopped here, its lists left empty)
+      let newest = -Infinity;
+      sides.forEach(type => mainFiles.filter(item => item.type === type).forEach(item => item.parsed.forEach(u => { const t = ms(u); if (t > newest) newest = t; })));
       if (Number.isFinite(newest)) {
         const inFile = new Set(mainFiles.flatMap(item => item.parsed.map(u => `${item.type}:${u.username}`)));
         const after = sides.flatMap(type => (type === 'following' ? state.following : state.followers)
