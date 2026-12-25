@@ -1036,11 +1036,16 @@ function parseRawText(text) {
   // "https://www.instagram.com/dave/" — and a line of names with commas
   // between, or "@alice @bob", is each of them, when every one is a
   // username. Both were dropped.)
+  // (a list's own marks aren't part of a name — "1. alice", "2) bob",
+  // "- carol", "• dave", from a notes app — nor are characters no one can
+  // see (a zero-width space copied along): each of those lines was dropped,
+  // and taken out of the box. A semicolon between names is a comma.)
   const lines = text.split('\n')
-    .map(line => line.trim())
+    .map(line => line.replace(/[\u200b-\u200d\u2060\ufeff]/g, '').trim().replace(/^(?:[-*•‣◦]|\d{1,5}[.)])\s+(?=\S)/, '').replace(/\s*;\s*/g, ', ').replace(/,\s*$/, ''))
     .filter(line => line.length > 0)
     .flatMap(line => {
-      const link = /^(https?:\/\/)?([a-z0-9-]+\.)*instagram\.com\/([a-z0-9._]{1,30})\/?(\?.*)?$/i.exec(line);
+      // (the app's own links too: instagram.com/_u/name)
+      const link = /^(https?:\/\/)?([a-z0-9-]+\.)*instagram\.com\/(?:_u\/)?([a-z0-9._]{1,30})\/?(\?.*)?$/i.exec(line);
       // (a page that isn't a profile — instagram.com/explore — is no one)
       if (link) return EXCLUDE_KEYWORDS.has(link[3].toLowerCase()) || NON_PROFILE_PATHS.has(link[3].toLowerCase()) ? [] : [link[3]];
       // (commas always; spaces only between names written with "@" — a
