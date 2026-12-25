@@ -2985,7 +2985,11 @@ const LIST_NAME = /^follow(ing|ers)(_\d+)?( ?\(\d+\))?\.(html|txt|json)$/;
 const isInfoFile = (name) => /^personal_information\.(json|html)$/.test(String(name).toLowerCase());
 const ZIP_WANTED = (name) => LIST_NAME.test(name) || isInfoFile(name) || UNFOLLOWED_FILE.test(name) || !!extraListKind(name);
 const ZIP_ENTRY_MAX = 100 * 1024 * 1024;
-async function unzipImportFiles(zip) {
+// (a zip inside the zip — the export zipped again, or with others — is
+// looked into, one deep, when there are no lists beside it: it said its
+// lists couldn't be found)
+const ZIP_INNER_MAX = 512 * 1024 * 1024;
+async function unzipImportFiles(zip, deep = false) {
   const size = zip.size;
   const read = async (start, len) => new DataView(await zip.slice(start, start + len).arrayBuffer());
   // End of the central directory (the zip's table of contents), from the tail.
@@ -2993,7 +2997,9 @@ async function unzipImportFiles(zip) {
   const tail = await read(size - tailLen, tailLen);
   let eocd = -1;
   for (let i = tailLen - 22; i >= 0; i--) { if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
-  if (eocd < 0) return [];
+  // (no table of contents: not a zip, or one whose download stopped short —
+  // said so, rather than "lists couldn't be found")
+  if (eocd < 0) { const none = []; none.broken = true; return none; }
   let count = tail.getUint16(eocd + 10, true);
   let cdSize = tail.getUint32(eocd + 12, true);
   let cdOff = tail.getUint32(eocd + 16, true);
@@ -3007,6 +3013,7 @@ async function unzipImportFiles(zip) {
   const cd = await read(cdOff, cdSize);
   const utf8 = new TextDecoder();
   const out = [];
+  const innerZips = [];
   let p = 0;
   for (let n = 0; n < count && p + 46 <= cd.byteLength; n++) {
     if (cd.getUint32(p, true) !== 0x02014b50) break;
@@ -3030,6 +3037,7 @@ async function unzipImportFiles(zip) {
     }
     p += 46 + nameLen + extraLen + commentLen;
     const base = name.split('/').pop();
+    if (!deep && base && !name.startsWith('__MACOSX/') && !base.startsWith('._') && /\.zip$/i.test(base) && usize <= ZIP_INNER_MAX && innerZips.length < 5 && (method === 0 || method === 8)) innerZips.push({ method, local, csize, usize, base });
     if (!base || name.startsWith('__MACOSX/') || !ZIP_WANTED(base.toLowerCase())) continue;
     if (name.includes('/')) out.nested = true; // (instagram's own: its files in folders)
     // (a list file is a few megabytes: one saying more — or more of them than any export has — is never opened: a small
@@ -3048,6 +3056,24 @@ async function unzipImportFiles(zip) {
     }
     else continue;
     out.push(new File([data], base, { type: /\.html$/i.test(base) ? 'text/html' : 'application/json' }));
+  }
+  if (!out.length) {
+    for (const z of innerZips) {
+      try {
+        const head = await read(z.local, 30);
+        const start = z.local + 30 + head.getUint16(26, true) + head.getUint16(28, true);
+        const raw = zip.slice(start, start + z.csize);
+        let data = raw;
+        if (z.method === 8) {
+          let grown = 0;
+          const cap = new TransformStream({ transform(chunk, ctl) { grown += chunk.byteLength; if (grown > Math.min(ZIP_INNER_MAX, z.usize + 1024)) ctl.error(new Error('zip entry larger than it says')); else ctl.enqueue(chunk); } });
+          data = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw')).pipeThrough(cap)).blob();
+        }
+        const got = await unzipImportFiles(new File([data], z.base), true);
+        if (got.nested) out.nested = true;
+        got.forEach(f => out.push(f));
+      } catch (err) { console.error('Zip inside the zip skipped:', z.base, err); }
+    }
   }
   return out;
 }
@@ -3192,8 +3218,15 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
     }
     let inner = [];
     let nested = false;
+    let broken = 0;
     for (const zip of zips) {
-      try { const got = await unzipImportFiles(zip); if (got.nested) nested = true; inner = inner.concat(got); } catch (err) { console.error('Could not read zip:', err); }
+      try { const got = await unzipImportFiles(zip); if (got.nested) nested = true; if (got.broken) broken++; inner = inner.concat(got); } catch (err) { broken++; console.error('Could not read zip:', err); }
+    }
+    // (every zip picked unreadable — cut short as it came down, or not a
+    // zip: said as that, never "lists couldn't be found")
+    if (broken === zips.length && !inner.length && Array.from(files).length === zips.length) {
+      await showSiteAlert('zip couldn’t be opened', 'it isn’t whole — download it again from instagram');
+      return false;
     }
     const infos = inner.filter(f => isInfoFile(f.name));
     const info = infos[0];
