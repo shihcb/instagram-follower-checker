@@ -104,7 +104,10 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
           // request never answered; file uploads keep their own time)
           if (!/\/(?:rest|auth)\/v1\//.test(url)) return fetch(input, init);
           const size = typeof init.body === 'string' ? init.body.length : 0;
-          const limit = Math.min(5 * 60 * 1000, 30000 + Math.round(size / 1024) * 40); // (at least ~25 kb a second)
+          // (logging out waits only a moment for the cloud's word: this
+          // device is signed out either way, and the page stood faded out,
+          // blank, for the whole half minute)
+          const limit = /\/auth\/v1\/logout/.test(url) ? 4000 : Math.min(5 * 60 * 1000, 30000 + Math.round(size / 1024) * 40); // (at least ~25 kb a second)
           const stop = new AbortController();
           const timer = setTimeout(() => stop.abort(), limit);
           if (init.signal) { if (init.signal.aborted) stop.abort(); else init.signal.addEventListener('abort', () => stop.abort(), { once: true }); }
