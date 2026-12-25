@@ -99,7 +99,10 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
       global: {
         fetch: (input, init = {}) => {
           const url = typeof input === 'string' ? input : String((input && input.url) || '');
-          if (!/\/rest\/v1\//.test(url)) return fetch(input, init); // (the lists' own calls: sign-in and file uploads keep their own time)
+          // (the lists' calls and the sign-in ones — log in, sign up, the
+          // reset email, log out: the log-in button span for ever on a
+          // request never answered; file uploads keep their own time)
+          if (!/\/(?:rest|auth)\/v1\//.test(url)) return fetch(input, init);
           const size = typeof init.body === 'string' ? init.body.length : 0;
           const limit = Math.min(5 * 60 * 1000, 30000 + Math.round(size / 1024) * 40); // (at least ~25 kb a second)
           const stop = new AbortController();
