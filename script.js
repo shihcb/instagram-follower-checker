@@ -8737,6 +8737,20 @@ function initAuth() {
       try { await window.igFeatures.savesSettled(); } catch (err) {}
       workButton(btn, false);
     }
+    // Changes an earlier save couldn't get to the cloud (it's down, or
+    // there's no connection) are tried once more, and asked about before
+    // they're lost with the log-out — nothing is kept on this device, and
+    // only closing the tab asked.
+    const unsent = () => !!currentUser && !hasPendingCloudPush() && storageGet(CLOUD_DIRTY_KEY) === currentUser.id;
+    if (unsent()) {
+      workButton(btn, true);
+      try { await flushCloudPush(); } catch (err) {}
+      workButton(btn, false);
+      if (unsent() && !(await showSiteConfirm('log out without saving?', 'your latest changes couldn’t be saved to the cloud', 'log out', 'cancel'))) {
+        btn._leaving = false;
+        return;
+      }
+    }
     // (kept till the sign-out is done: the button, faded out but still
     // under the finger, took a second tap — two sign-outs, the landing
     // page fading in twice)
