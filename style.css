@@ -5825,6 +5825,9 @@ select,
 .list3-alt-view .insights-section-title {
   text-align: center;
   color: var(--text-muted);
+  /* (a 30-character account name in "follow @…, not @…" is one long word:
+     on a phone it ran out past the edge of its box — it breaks where it must) */
+  overflow-wrap: anywhere;
 }
 
 /* Empty text in list 3's views: even padding (the menus' version is taller
