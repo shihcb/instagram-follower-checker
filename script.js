@@ -9977,3 +9977,41 @@ if (!IS_MAC) {
     navigator.vibrate(10);
   }, { passive: true });
 })();
+
+// A window or menu closed from the keyboard (Escape, Enter on one of its
+// buttons) hands the focus back to what opened it: it was dropped to the top
+// of the page, and the next Tab started over from the header. Never after a
+// tap or click (no outline appears there, and nothing should take focus).
+(function returnFocusToOpener() {
+  const KINDS = '.modal-overlay, .dropdown-menu, .auth-dropdown';
+  let byKey = false;
+  document.addEventListener('keydown', () => { byKey = true; }, true);
+  ['pointerdown', 'touchstart'].forEach(type => document.addEventListener(type, () => { byKey = false; }, { capture: true, passive: true }));
+  // What had the focus before the one that has it now (a window takes the
+  // focus as it opens: its opener is the one before).
+  let current = null, before = null;
+  document.addEventListener('focusin', (e) => { if (e.target !== current) { before = current; current = e.target; } }, true);
+  const openers = new WeakMap();
+  const has = (value, name) => (` ${value || ''} `).includes(` ${name} `);
+  new MutationObserver((records) => {
+    records.forEach(({ target: el, oldValue }) => {
+      if (!el.matches || !el.matches(KINDS)) return;
+      const overlay = el.classList.contains('modal-overlay');
+      const opened = overlay ? has(oldValue, 'hidden') && !el.classList.contains('hidden') : !has(oldValue, 'show') && el.classList.contains('show');
+      const closed = has(oldValue, 'show') && !el.classList.contains('show');
+      if (opened) {
+        const active = document.activeElement;
+        const from = [active, current, before].find(x => x && x !== document.body && x.isConnected && !el.contains(x));
+        if (from) openers.set(el, from); else openers.delete(el);
+      } else if (closed) {
+        const from = openers.get(el);
+        openers.delete(el);
+        if (!byKey || !from || !from.isConnected || !from.getClientRects().length) return;
+        // (the focus already somewhere else on the page: it stays there)
+        const active = document.activeElement;
+        if (active && active !== document.body && !el.contains(active)) return;
+        try { from.focus({ preventScroll: true }); } catch (e) { /* nothing to focus */ }
+      }
+    });
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+})();
