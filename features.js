@@ -752,6 +752,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       console.error('[features] saving the import files to the cloud failed:', err);
       await keepOnDevice(key, n, stored, uid, date).catch(e => console.error('[features] keeping the import files failed:', e));
       if (!currentUser || currentUser.id !== uid) return false; // (logged out meanwhile: kept for them, no "retry" on the logged-out screen)
+      keptRetryLater(); // (tried again by itself: retryKeptFiles)
       const why = cloudReason(err);
       // A google drive sync says it once, at the end.
       if (driveSync) { driveSync.unsaved++; driveSync.why = why; (driveSync.unsavedAt = driveSync.unsavedAt || []).push([key, date]); return false; }
@@ -858,6 +859,20 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   let renumbering = Promise.resolve();
   // Files kept on this device (an upload that failed, or an earlier version
   // that saved them here) move up to the cloud, and the local copy is deleted.
+  // Files kept on this device after a failed upload, tried again: one run
+  // at a time, and a minute after a failure (keptRetryLater) — a few times,
+  // further apart — so they go up without the app being reopened.
+  let keptRetryRunning = false, keptRetryTimer = null, keptRetryTries = 0;
+  function retryKeptFiles() {
+    if (keptRetryRunning || !currentUser || !cloudLoaded() || driveSync) return;
+    keptRetryRunning = true;
+    moveLocalFilesToCloud().then(ok => { if (ok === false) keptRetryLater(); else keptRetryTries = 0; }, err => console.error('[features] moving import files failed:', err))
+      .finally(() => { keptRetryRunning = false; });
+  }
+  function keptRetryLater() {
+    if (keptRetryTimer || keptRetryTries >= 5) return;
+    keptRetryTimer = setTimeout(() => { keptRetryTimer = null; keptRetryTries++; retryKeptFiles(); }, 60000 * (keptRetryTries + 1));
+  }
   async function moveLocalFilesToCloud() {
     if (!window.indexedDB || !cloudLoaded()) return false;
     await renumbering;
@@ -1139,6 +1154,12 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     // Once logged in (the session loads after this), move any files an
     // older version left on this device up to the cloud.
     // (every log-in: it gave up after 2 minutes, and ran for the first person only)
+    // And again whenever the connection comes back or the app returns to
+    // the front (retryKeptFiles): files whose upload failed went up only the
+    // next time the app was opened — left open for days, never; and with no
+    // message bar, "retry" was nowhere to tap.
+    window.addEventListener('online', retryKeptFiles);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryKeptFiles(); });
     let doneFor = null;
     setInterval(() => {
       if (!currentUser) { doneFor = null; return; }
