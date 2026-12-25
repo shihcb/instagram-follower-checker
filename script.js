@@ -9428,6 +9428,7 @@ async function flushCloudPush() {
 // connection comes back, and every so often meanwhile, longer each time.
 let cloudRetryTimer = null;
 let cloudRetryDelay = 15000;
+let cloudPassRenewed = false; // (a save refused for an expired pass: renewed once before the usual retries)
 function retryCloudPushLater() {
   clearTimeout(cloudRetryTimer);
   cloudRetryTimer = setTimeout(retryCloudPush, cloudRetryDelay);
@@ -9753,10 +9754,22 @@ async function pushToCloudNow() {
       storageRemove(CLOUD_DIRTY_KEY);
     }
     cloudRetryDelay = 15000;
+    cloudPassRenewed = false;
     tellOtherCopies();
     return true;
   } catch (err) {
     console.error('Error syncing data to Supabase:', err);
+    // Its sign-in's pass ran out (the phone asleep past its hour): renewed,
+    // and the save sent again at once — as an import's files are. It waited
+    // for the next retry and went with the same old pass, again and again.
+    const why = String((err && (err.message || err.code)) || err);
+    if (!cloudPassRenewed && (/jwt|token|expired|PGRST301/i.test(why) || Number(err && (err.status || err.statusCode)) === 401)) {
+      cloudPassRenewed = true; // (once: a pass that can't be renewed goes on to the usual retries)
+      try { await supabaseClient.auth.refreshSession(); } catch (e) {}
+      clearTimeout(cloudRetryTimer);
+      cloudRetryTimer = setTimeout(retryCloudPush, 1000);
+      return false;
+    }
     retryCloudPushLater();
     return false;
   } finally {
