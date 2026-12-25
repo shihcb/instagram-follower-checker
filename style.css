@@ -8194,3 +8194,23 @@ body.is-native #btn-upload-folder {
     min-width: 0;
   }
 }
+
+/* Long words in small places (a 30-character account name, a 320px phone):
+   a window's title and message break a name that is one long word instead of
+   running out past the window's edge ("delete @…?", "@… and @… — import one
+   at a time"); and on the narrowest phones a saved import's kind goes under
+   its date, which was cut off mid-word ("decembe") beside it. */
+#confirm-modal-title,
+#confirm-modal-msg {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 360px) {
+  .saved-imports-list > .saved-import {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .saved-imports-list > .saved-import .export-count {
+    flex-basis: 100%;
+    text-align: left;
+  }
+}
