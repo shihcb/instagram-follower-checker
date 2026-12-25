@@ -2665,6 +2665,9 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     // made-up start gets no point)
     const dots = series.map(([k, , c]) => pts.map((p, i) => single && i === 0 ? '' : `<span class="tl-dot" style="--c:${c};--x:${fx(p, i).toFixed(3)};left:${(x(p, i) / W * 100).toFixed(2)}%;top:${(y(p[k]) / H * 100).toFixed(2)}%"></span>`).join('')).join('');
     const last = pts[pts.length - 1];
+    // (every point on one day — two imports, or an import and a change, the
+    // same day: the date once, as one import's — both ends read "december 25")
+    const sameDay = real && !single && shortDate(t0) === shortDate(t1) && yearOf(t0) === yearOf(t1);
     // ("now" by name, not its time: the time changed on every redraw, so
     // the graph re-ran its morph each time, its points fading out and back)
     const sig = `${real ? 'r' : 'm'}:${pts.map(p => `${p.now ? 'now' : p.t}.${p.a}.${p.b}`).join(',')}`;
@@ -2677,7 +2680,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
           <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${grid}${series.map(([k, , c]) => `<path class="tl-line" d="${path(k)}" style="--c:${c}"/>`).join('')}</svg>
           ${dots}
         </div>
-        <div class="timeline-dates">${dateSpans(!real ? [new Date(new Date().getFullYear(), 4, 9).getTime(), new Date(new Date().getFullYear(), 9, 9).getTime()] : single ? [t1] : [t0, t1])}</div>
+        <div class="timeline-dates">${dateSpans(!real ? [new Date(new Date().getFullYear(), 4, 9).getTime(), new Date(new Date().getFullYear(), 9, 9).getTime()] : single || sameDay ? [t1] : [t0, t1])}</div>
       </div>`;
   }
   // New numbers: the lines bend from where they are into their new shape
