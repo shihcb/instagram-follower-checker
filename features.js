@@ -674,6 +674,9 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   // One upload at a time (a google drive sync imports several in a row,
   // and they all went up at once), each tried again up to 3 times when the
   // connection dropped or the log-in's pass ran out (it's renewed first).
+  // A file request that hasn't answered in time counts as failed ("timed
+  // out": tried again as a dropped connection is) — at most ten minutes.
+  const timeLimit = (request, ms) => { let timer; return Promise.race([request, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timed out')), Math.min(ms, 10 * 60 * 1000)); })]).finally(() => clearTimeout(timer)); };
   let uploadChain = Promise.resolve();
   function cloudPut(key, ref, blob, uid = currentUser && currentUser.id) {
     const run = uploadChain.then(() => cloudPutNow(key, ref, blob, uid));
@@ -684,7 +687,10 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     for (let attempt = 1; ; attempt++) {
       if (!uid || !currentUser || currentUser.id !== uid) throw new Error('logged out');
       let error;
-      try { ({ error } = await supabaseClient.storage.from(BUCKET).upload(cloudPath(key, ref, uid), blob, { upsert: true, contentType: 'application/zip' })); } catch (err) { error = err; }
+      // (one the cloud never answers — the connection stalled — gives up
+      // and is tried again: it waited for ever, every upload after it queued
+      // behind it, and none of those imports' files were ever saved)
+      try { ({ error } = await timeLimit(supabaseClient.storage.from(BUCKET).upload(cloudPath(key, ref, uid), blob, { upsert: true, contentType: 'application/zip' }), 60000 + Math.round(((blob && blob.size) || 0) / 1024) * 50)); } catch (err) { error = err; }
       if (!error) return;
       const msg = String(error.message || error.error || error);
       const expired = /jwt|token|expired|exp"? claim/i.test(msg);
@@ -695,12 +701,12 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     }
   }
   async function cloudGet(key, ref) {
-    const { data, error } = await supabaseClient.storage.from(BUCKET).download(cloudPath(key, ref));
+    const { data, error } = await timeLimit(supabaseClient.storage.from(BUCKET).download(cloudPath(key, ref)), 120000);
     if (error) throw error;
     return data;
   }
   async function cloudDel(key, ref) {
-    const { error } = await supabaseClient.storage.from(BUCKET).remove([cloudPath(key, ref)]);
+    const { error } = await timeLimit(supabaseClient.storage.from(BUCKET).remove([cloudPath(key, ref)]), 30000);
     if (error) throw error;
   }
   const isFullSave = (n) => n === 1 || n % FULL_EVERY === 0;
