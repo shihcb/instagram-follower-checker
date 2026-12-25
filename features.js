@@ -237,7 +237,12 @@
       const kept = (lists.pending || []).filter(u => !moved.has(u.username));
       const have = new Set(kept.map(u => u.username));
       const back = snap.pending.filter(u => !have.has(u.username) && !moved.has(u.username) && movedNow.has(u.username));
-      lists.pending = [...kept, ...back];
+      // (each back where it was — as list 3's undo puts a row back, and a ✕'s
+      // undo here: a starred or unfollowed request came back at the end)
+      const backNames = new Set(back.map(u => u.username)), wasThere = new Set(snap.pending.map(u => u.username));
+      const keptBy = new Map(kept.map(u => [u.username, u]));
+      lists.pending = [...kept.filter(u => !wasThere.has(u.username)),
+        ...snap.pending.filter(u => keptBy.has(u.username) || backNames.has(u.username)).map(u => keptBy.get(u.username) || u)];
       writeExtraLists(state.selectedAccountUsername, lists);
       safe(() => renderExtras(true), 'extra lists');
     }
