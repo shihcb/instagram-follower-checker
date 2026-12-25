@@ -3339,7 +3339,7 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
         // a link with no name in it, or instagram's own address, asked again)
         const linked = /instagram\.com/i.test(raw);
         const typed = raw
-          .replace(/^(https?:\/\/)?([a-z0-9-]+\.)*instagram\.com\/?/i, '').split(/[/?#]/)[0]
+          .replace(/^(https?:\/\/)?([a-z0-9-]+\.)*instagram\.com\/?(?:_u\/)?/i, '').split(/[/?#]/)[0]
           .replace(/^@+/, '').toLowerCase(); // instagram usernames are lowercase
         if (!typed && !linked) return false;
         // (with the demo on, this was filled in as "__demo__": the real lists
@@ -4052,7 +4052,11 @@ function saveAccountFromModal() {
   if (!elements.accountUsernameInput) return;
 
   // Instagram usernames are lowercase
-  let username = elements.accountUsernameInput.value.trim().replace(/^@+/, '').toLowerCase();
+  // (a profile link pasted in is read for its name, as "which account is
+  // this?" reads one: it was refused as not a username)
+  let username = elements.accountUsernameInput.value.trim()
+    .replace(/^(https?:\/\/)?([a-z0-9-]+\.)*instagram\.com\/(?:_u\/)?(?=[^/?#])/i, '').split(/[/?#]/)[0]
+    .replace(/^@+/, '').toLowerCase();
   if (!username) return;
 
   normalizeInstagramAccounts();
