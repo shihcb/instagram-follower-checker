@@ -1310,7 +1310,8 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     for (const id of [...new Set(zips.flatMap(z => z.parents || []))].slice(0, 25)) {
       try { folders.set(id, (await driveGet(`/${id}`, { fields: 'name' })).name || ''); } catch (e) { if (e.cancelled || !driveToken) throw e; folders.set(id, ''); } // (a sign-in run out: said, not "no new exports")
     }
-    zips.filter(z => !/^instagram-by-s-/i.test(z.name)).filter(z => EXPORT_NAME.test(z.name) || (z.parents || []).some(p => EXPORT_NAME.test(folders.get(p) || '')))
+    // (an export there both ways — its folder and its zip: once, by its folder; it came in twice)
+    zips.filter(z => !/^instagram-by-s-/i.test(z.name) && !names.has(z.name.replace(/\.zip$/i, ''))).filter(z => EXPORT_NAME.test(z.name) || (z.parents || []).some(p => EXPORT_NAME.test(folders.get(p) || '')))
       .forEach(z => { const m = /^instagram-([a-z0-9._]+)-\d{4}-/i.exec(z.name); found.push({ id: z.id, name: z.name, who: m ? m[1].toLowerCase() : null, at: Date.parse(z.createdTime), zip: true }); });
     return found;
   }
