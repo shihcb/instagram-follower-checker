@@ -140,6 +140,10 @@ phone's Reduce Motion on, everything goes straight to where it's headed
 - Tab shows a 2px outline in the text colour on what's focused, following its
   corners (`:focus-visible`, never on a tap or click, never on a field) — the
   dashboard the same.
+- A window or menu closed from the keyboard (Escape, Enter on one of its
+  buttons) hands the focus back to what opened it (`returnFocusToOpener`) —
+  never after a tap or click. Added here Dec 25, 2026; the dashboard doesn't
+  have it yet.
 - Account chips keep "…" when they don't all fit (only the last one gives way
   first) — the owner said no to gliding them; usernames in rows still glide.
 
