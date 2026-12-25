@@ -1340,7 +1340,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   async function syncDrive() {
     if (driveSync) return;
     // (not beside an import of your own: its accounts switched under it)
-    if (importsRunning > 0) { showToast('wait for the import to finish'); return; }
+    if (importsRunning > 0) { sayAccountsBusy(); return; }
     if (!GOOGLE_CLIENT_ID) {
       await showSiteAlert('google drive isn’t set up yet', 'google sign-in isn’t set up for this app');
       return;
@@ -2024,7 +2024,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   }, true);
   function bulkAction(kind) {
     if (kind === 'cancel' || selected.size === 0) { setSelectMode(false); return; }
-    if (typeof importsRunning !== 'undefined' && importsRunning > 0) { showToast('wait for the import to finish'); return; }
+    if (typeof importsRunning !== 'undefined' && importsRunning > 0) { sayAccountsBusy(); return; }
     if (selectOnPending()) {
       const names = [...selected];
       setSelectMode(false);

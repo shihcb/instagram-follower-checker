@@ -52,7 +52,10 @@ motion, wording style. Never leave one updated and the other behind.
   tapped only. And there's no message bar (toast) at the bottom here — the
   owner took it out, Dec 5, 2026 ("remove the notification toast on the
   bottom for igr only"): `showToast` does nothing (`NO_TOAST`), undo stays
-  on the undo button; the dashboard keeps its bar. Nothing else differs.
+  on the undo button; the dashboard keeps its bar. A tap refused during an
+  import or a google drive sync says why in a window (`sayAccountsBusy`:
+  "google drive is still syncing" / "an import is still running") — it was
+  the bar's, and did nothing, silently (Dec 25, 2026). Nothing else differs.
 - These notes are kept in step with the dashboard's own CLAUDE.md.
 
 ## "The list 3 slide" — the app's standard motion

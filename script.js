@@ -3201,8 +3201,17 @@ let importsRunning = 0;
 function accountsBusy() {
   return importsRunning > 0 || !!(window.igFeatures && window.igFeatures.driveBusy && window.igFeatures.driveBusy());
 }
+// (said in a window: with no bar at the bottom — NO_TOAST — a chip tapped, a
+// zip picked or "sync now" pressed during an import or a google drive sync
+// did nothing, and nothing said why. One at a time, and never queued behind
+// a window the import itself has up.)
+let busySaid = false;
 function sayAccountsBusy() {
-  if (window.igFeatures && window.igFeatures.showToast) window.igFeatures.showToast('wait for the import to finish');
+  const overlay = document.getElementById('confirm-modal-overlay');
+  if (busySaid || (overlay && !overlay.classList.contains('hidden'))) return;
+  busySaid = true;
+  const drive = !!(window.igFeatures && window.igFeatures.driveBusy && window.igFeatures.driveBusy());
+  showSiteAlert(drive ? 'google drive is still syncing' : 'an import is still running', 'try again once it’s done').catch(() => {}).then(() => { busySaid = false; });
 }
 async function processImportFiles(files, isFolderUpload = false, opts = {}) {
   // Logged out (the guest preview): nothing is imported — a file dropped on
