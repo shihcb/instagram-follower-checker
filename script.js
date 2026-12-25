@@ -8806,9 +8806,14 @@ function initAuth() {
   }
 
   // Helper to recursively traverse entries and extract files
-  async function getFilesFromEntry(entry) {
-    let files = [];
+  // (inside a dropped folder — a whole export — only the files an import
+  // reads are opened: every photo and message was read first, a big export
+  // sitting there for minutes with nothing to show)
+  async function getFilesFromEntry(entry, inside = false) {
+    const files = [];
     if (entry.isFile) {
+      const name = String(entry.name || '').toLowerCase();
+      if (inside && !(ZIP_WANTED(name) || /\.zip$/.test(name))) return files;
       // (an unreadable file is skipped: with no error callback the import hung)
       const file = await new Promise((resolve) => entry.file(resolve, () => resolve(null)));
       if (file) files.push(file);
@@ -8820,11 +8825,11 @@ function initAuth() {
       for (;;) {
         const batch = await new Promise((resolve) => dirReader.readEntries(resolve, () => resolve([])));
         if (!batch.length) break;
-        entries.push(...batch);
+        batch.forEach(en => entries.push(en));
       }
       for (const subEntry of entries) {
-        const subFiles = await getFilesFromEntry(subEntry);
-        files = files.concat(subFiles);
+        const subFiles = await getFilesFromEntry(subEntry, true);
+        subFiles.forEach(f => files.push(f));
       }
     }
     return files;
