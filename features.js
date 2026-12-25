@@ -1272,10 +1272,17 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   async function driveGet(path, params, asBlob = false) {
     // (logged out mid-sync: the token is gone — stopped, never "couldn't be synced")
     if (!driveToken) throw Object.assign(new Error('stopped'), { cancelled: true });
-    const res = await fetch(`${DRIVE_API}${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${driveToken.value}` } });
-    if (res.status === 401) { driveToken = null; throw new Error('the google sign-in ran out, sync again'); }
-    if (!res.ok) throw new Error(`google drive said ${res.status}`);
-    return asBlob ? res.blob() : res.json();
+    // (a request google never answers — the connection stalled — gives up:
+    // 30s for a list, 5 minutes for a file; the button read "finding
+    // exports" for ever, and "sync now" couldn't be pressed again)
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), asBlob ? 5 * 60 * 1000 : 30000);
+    try {
+      const res = await fetch(`${DRIVE_API}${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${driveToken.value}` }, signal: stop.signal });
+      if (res.status === 401) { driveToken = null; throw new Error('the google sign-in ran out, sync again'); }
+      if (!res.ok) throw new Error(`google drive said ${res.status}`);
+      return await (asBlob ? res.blob() : res.json());
+    } finally { clearTimeout(timer); }
   }
   const driveList = (q, fields = 'id,name,createdTime,parents') =>
     driveGet('', { q: `${q} and trashed=false`, fields: `files(${fields})`, orderBy: 'createdTime desc', pageSize: '100' }).then(r => r.files || []);
@@ -1496,7 +1503,9 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   // The account's address (drive's own "about": the sign-in's pass reads it).
   async function fetchDriveEmail() {
     try {
-      const res = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: `Bearer ${driveToken.value}` } });
+      const stop = new AbortController();
+      setTimeout(() => stop.abort(), 30000); // (never answered: no address, not a wait for ever)
+      const res = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: `Bearer ${driveToken.value}` }, signal: stop.signal });
       if (!res.ok) return null;
       const body = await res.json();
       return (body && body.user && body.user.emailAddress || '').toLowerCase() || null;
