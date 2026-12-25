@@ -10159,3 +10159,47 @@ if (!IS_MAC) {
     });
   }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
 })();
+
+// What a screen reader is told (nothing here changes how the app looks):
+// a field's name (its placeholder was all it had), which tab of a bar is
+// picked, whether a menu's button has its menu open, a window being a
+// window with its title for a name, and the log-in card's messages read out
+// as they come. Kept in step as the page changes — a moment after, never
+// during a frame of something moving.
+(function sayForScreenReaders() {
+  const set = (el, name, value) => { if (el.getAttribute(name) !== value) el.setAttribute(name, value); };
+  const sync = () => {
+    document.querySelectorAll('input[placeholder], textarea[placeholder]').forEach(el => {
+      if (el.type === 'hidden' || el.type === 'file' || el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')) return;
+      if (el.id && document.querySelector(`label[for="${el.id}"]`)) return;
+      const words = (el.getAttribute('placeholder') || '').trim();
+      if (words) el.setAttribute('aria-label', words);
+    });
+    document.querySelectorAll('.instructions-steps-nav').forEach(bar => {
+      const tabs = bar.querySelectorAll(':scope > button');
+      if (!tabs.length) return;
+      set(bar, 'role', 'tablist');
+      tabs.forEach(tab => { set(tab, 'role', 'tab'); set(tab, 'aria-selected', tab.classList.contains('active') ? 'true' : 'false'); });
+    });
+    document.querySelectorAll('.dropdown-menu, .auth-dropdown').forEach(menu => {
+      const btn = menu.parentElement && menu.parentElement.querySelector(':scope > button');
+      if (!btn) return;
+      set(btn, 'aria-haspopup', 'true');
+      set(btn, 'aria-expanded', menu.classList.contains('show') ? 'true' : 'false');
+    });
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+      const box = overlay.firstElementChild;
+      if (!box) return;
+      set(box, 'role', 'dialog');
+      set(box, 'aria-modal', 'true');
+      const title = box.querySelector('h1, h2, h3, h4, [id$="-title"]');
+      const words = title && title.textContent.trim();
+      if (words) set(box, 'aria-label', words);
+    });
+  };
+  [['auth-error-msg', 'alert'], ['auth-success-msg', 'status']].forEach(([id, role]) => { const el = document.getElementById(id); if (el) el.setAttribute('role', role); });
+  let timer = 0;
+  const later = () => { if (timer) return; timer = setTimeout(() => { timer = 0; sync(); }, 150); };
+  sync();
+  new MutationObserver(later).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+})();

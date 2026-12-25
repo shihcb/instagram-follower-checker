@@ -147,6 +147,12 @@ phone's Reduce Motion on, everything goes straight to where it's headed
   buttons) hands the focus back to what opened it (`returnFocusToOpener`) —
   never after a tap or click. Added here Dec 25, 2026; the dashboard doesn't
   have it yet.
+- What a screen reader is told is kept in step in one place (`sayForScreenReaders`,
+  script.js): a field's name from its placeholder, a tab bar as a tablist with
+  its picked tab `aria-selected`, a menu's button `aria-expanded`, a window
+  `role=dialog` named by its title, the log-in card's messages read out. None
+  of it changes the look. Added here Dec 25, 2026; the dashboard doesn't have
+  it yet.
 - Account chips keep "…" when they don't all fit (only the last one gives way
   first) — the owner said no to gliding them; usernames in rows still glide.
 
