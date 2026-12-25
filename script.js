@@ -3442,7 +3442,9 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
         if (!ofType.length || partial[type]) continue;
         const have = (type === 'following' ? state.following : state.followers).length;
         const got = new Set(ofType.flatMap(item => item.parsed.map(u => u.username))).size;
-        if (have >= 50 && (got < have * 0.67 || got > have * 1.4)) odd.push(`${type} ${fmtNum(got)} — you had ${fmtNum(have)}`);
+        // (an empty list where there were people is asked about whatever the
+        // size: a small account's followers were emptied without a word)
+        if ((have >= 50 && (got < have * 0.67 || got > have * 1.4)) || (have > 0 && got === 0)) odd.push(`${type} ${fmtNum(got)} — you had ${fmtNum(have)}`);
       }
       if (odd.length && !checkedOld && !(await showSiteConfirm('import these lists?', `${odd.join(' · ')} — they may be another account’s or cut short`, 'import', 'cancel'))) return false;
     }
