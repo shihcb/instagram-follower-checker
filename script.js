@@ -90,6 +90,24 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
         detectSessionInUrl: true,
         storage: window.localStorage,
       },
+      // A save or a load the cloud never answers (the connection stalled —
+      // a phone changing networks, going to sleep) gives up after half a
+      // minute, longer for a big save, and is tried again like any other
+      // failure. It waited for ever: every save after it queued behind it,
+      // nothing reached the cloud again until a reload — which lost them
+      // all — and "log out" hung with them.
+      global: {
+        fetch: (input, init = {}) => {
+          const url = typeof input === 'string' ? input : String((input && input.url) || '');
+          if (!/\/rest\/v1\//.test(url)) return fetch(input, init); // (the lists' own calls: sign-in and file uploads keep their own time)
+          const size = typeof init.body === 'string' ? init.body.length : 0;
+          const limit = Math.min(5 * 60 * 1000, 30000 + Math.round(size / 1024) * 40); // (at least ~25 kb a second)
+          const stop = new AbortController();
+          const timer = setTimeout(() => stop.abort(), limit);
+          if (init.signal) { if (init.signal.aborted) stop.abort(); else init.signal.addEventListener('abort', () => stop.abort(), { once: true }); }
+          return fetch(input, { ...init, signal: stop.signal }).finally(() => clearTimeout(timer));
+        },
+      },
     });
   } catch (err) {
     console.error('Failed to initialize Supabase client:', err);
