@@ -265,7 +265,20 @@
         const b = new Set(before.map(keyFn)), a = new Set(after.map(keyFn));
         const kept = now.filter(u => !(a.has(keyFn(u)) && !b.has(keyFn(u))));
         const have = new Set(kept.map(keyFn));
-        return [...kept, ...before.filter(u => !a.has(keyFn(u)) && !have.has(keyFn(u)))];
+        // (each one that comes back goes where it was — after the one it
+        // followed then, else before the one it came before: put at the end,
+        // an unstar or a remove undone moved it to the bottom of its menu)
+        const out = kept.slice();
+        before.forEach((u, i) => {
+          const k = keyFn(u);
+          if (a.has(k) || have.has(k)) return;
+          let at = -1;
+          for (let j = i - 1; j >= 0 && at < 0; j--) { const x = out.findIndex(v => keyFn(v) === keyFn(before[j])); if (x >= 0) at = x + 1; }
+          for (let j = i + 1; j < before.length && at < 0; j++) { const x = out.findIndex(v => keyFn(v) === keyFn(before[j])); if (x >= 0) at = x; }
+          out.splice(at < 0 ? out.length : at, 0, u);
+          have.add(k);
+        });
+        return out;
       };
       state.unfollowed = revert(snap.unfollowed, snap.after.unfollowed, state.unfollowed, keyOf);
       state.starred = revert(snap.starred, snap.after.starred, state.starred, keyOf);
