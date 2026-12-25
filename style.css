@@ -1535,7 +1535,14 @@ button:disabled *,
    nothing — its own child (the full-name span) is what actually gives up
    space, via the truncation rule below. */
 .parsed-item > div {
-  min-width: 0;
+  /* (never narrower than its buttons: beside a 30-character username on a
+     narrow phone the group itself was squeezed, and its last button — the ✕ —
+     hung out past the menu's edge, cut off. The username beside it gives
+     way instead: it glides.) */
+  min-width: min-content;
+}
+.parsed-item .dropdown-actions-group {
+  flex-shrink: 0;
 }
 
 /* The full-name span (always the trailing group's first child, per the
@@ -8213,4 +8220,15 @@ body.is-native #btn-upload-folder {
     flex-basis: 100%;
     text-align: left;
   }
+}
+
+/* Compare's account menu: a 30-character account name ends in "…", as the
+   account chips do — it was cut off hard at the menu's edge. */
+.compare-menu .dropdown-item-btn { min-width: 0; max-width: 100%; }
+.compare-menu .dropdown-item-btn > span {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
