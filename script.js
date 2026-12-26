@@ -5441,7 +5441,33 @@ function stepRowMotion(fromFrame = false) {
 }
 
 // `onDone` runs once the slide has actually played out (see motionProgress).
+// A row that leaves while the keyboard's focus is on one of its buttons
+// (Enter on its ✕, star, unfollow …) hands the focus to the same button of
+// the next row — the one before it when it was the last, else its list's
+// picked tab or its menu's button: it went to nothing with the row, and Tab
+// started again from the top of the page. Never after a tap or a click
+// (no outline is to appear), never when the focus is somewhere else.
+function keepFocusNearRow(rowEl) {
+  const at = document.activeElement;
+  if (!at || at === document.body || !rowEl.contains(at)) return;
+  let seen = false;
+  try { seen = at.matches(':focus-visible'); } catch (e) { /* an old browser: left alone */ }
+  if (!seen) return;
+  const kind = rowEl.classList.contains('parsed-item') ? 'parsed-item' : 'user-row';
+  const stays = (el) => el && el.classList.contains(kind) && !el.classList.contains('username-exit') && !((rowMotion.get(el) || {}).slide && rowMotion.get(el).slide.dir === 'out') && el.getClientRects().length > 0;
+  const walk = (step) => { let n = rowEl[step]; while (n && !stays(n)) n = n[step]; return n; };
+  const row = walk('nextElementSibling') || walk('previousElementSibling');
+  const same = [...at.classList].find(c => /^(action-|user-link$|user-avatar-link$|parsed-username$)|-btn$/.test(c));
+  let to = row && ((same && row.querySelector('.' + same)) || row.querySelector('button, a[href]'));
+  if (!to) {
+    const wrap = rowEl.closest('.dropdown-wrapper');
+    const card = rowEl.closest('.card, [id^="card-"]');
+    to = (kind === 'parsed-item' && wrap && wrap.querySelector('.preview-toggle')) || (card && ([...card.querySelectorAll('.instructions-steps-nav button.active')].filter(el => el.getClientRects().length > 0).pop() || [...card.querySelectorAll('input[type="search"], input[type="text"]')].find(el => el.getClientRects().length > 0))) || null;
+  }
+  if (to) to.focus({ preventScroll: true });
+}
 function slideRowOut(rowEl, distance, duration, onDone = null) {
+  keepFocusNearRow(rowEl);
   const slide = { dir: 'out', distance, start: null, duration, onDone };
   motionOf(rowEl).slide = slide;
   // Frames don't run in a background tab — make sure the completion (which
@@ -5816,6 +5842,8 @@ function exitListRow(rowEl, onComplete, { shrinkBox, finalBoxHeight } = {}) {
 
   // The button tapped to remove it lets go of focus first: iPhone Safari
   // scrolled to keep a focused button in view as its row slid away.
+  // (pressed from the keyboard, the focus goes on to the next row instead: keepFocusNearRow)
+  keepFocusNearRow(rowEl);
   if (rowEl.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
     document.activeElement.blur();
   }
