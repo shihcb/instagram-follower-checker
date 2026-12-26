@@ -1039,11 +1039,12 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       if (blob) {
         return saveFile(`instagram-by-s-${who}-import-${entry.n}-${fileDate(entry.date)}.zip`, blob);
       }
-      if (failed) { await showSiteAlert('import couldn’t be downloaded', ''); return false; }
+      // (said, not waited for: the row went on spinning behind the window until "ok" was pressed)
+      if (failed) { showSiteAlert('import couldn’t be downloaded', ''); return false; }
       // Not in the cloud yet (saved by an older version on another device
       // that hasn't been opened since): its changes download instead.
       if (!entry.changes) {
-        await showSiteAlert('import couldn’t be downloaded', 'its files aren’t in the cloud yet — open the app once on the device that imported it');
+        showSiteAlert('import couldn’t be downloaded', 'its files aren’t in the cloud yet — open the app once on the device that imported it');
         return false;
       }
     }
