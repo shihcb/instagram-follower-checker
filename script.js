@@ -8909,10 +8909,14 @@ function initAuth() {
       // No highlight or dimming on the link itself: it lets go of focus
       // (iPhone kept it looking pressed), and isn't disabled while the
       // email goes out — a second tap meanwhile just waits for that one.
-      elements.btnForgotPassword.blur();
+      // (pressed from the keyboard it keeps the focus — it was left on
+      // nothing — and with no email given the focus goes to that field)
+      const viaKeys = elements.btnForgotPassword.matches(':focus-visible');
+      if (!viaKeys) elements.btnForgotPassword.blur();
       const email = elements.authEmail.value.trim();
       if (!email) {
         showAuthError('enter your email first');
+        if (viaKeys) { try { elements.authEmail.focus({ preventScroll: true }); } catch (e) {} }
         return;
       }
       if (forgotBusy) return;
@@ -10357,6 +10361,21 @@ if (!IS_MAC) {
       }
     });
   }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+})();
+
+// Logged out, the settings button is under the landing page's header —
+// there but unseen — and took the page's first Tab: out of reach until
+// the app is on screen.
+(function settingsButtonOnlyInTheApp() {
+  const btn = document.getElementById('auth-btn');
+  if (!btn) return;
+  const sync = () => {
+    const out = document.body.classList.contains('auth-logged-out');
+    if (out) { if (btn.getAttribute('tabindex') !== '-1') btn.setAttribute('tabindex', '-1'); }
+    else if (btn.hasAttribute('tabindex')) btn.removeAttribute('tabindex');
+  };
+  new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  sync();
 })();
 
 // What a screen reader is told (nothing here changes how the app looks):

@@ -3371,12 +3371,17 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   // left only the outline's left end showing — so it waits for a measured
   // tab, and re-places itself whenever the tabs change size (also when a
   // hidden switcher shows again).
+  const watchedNavs = new Set();
   function placeSubIndicator(nav, tries = 0) {
     if (!nav || !nav.isConnected) return;
     const active = nav.querySelector('.insights-tab.active');
     if (!active) return;
     const indicator = nav.querySelector('.changes-indicator');
     if (!nav._sizeWatch && window.ResizeObserver) {
+      // (bars taken out of the page — their view redrawn — stop watching:
+      // one watcher was left behind for every redraw of stats or changes)
+      watchedNavs.forEach(old => { if (!old.isConnected) { if (old._sizeWatch) old._sizeWatch.disconnect(); old._sizeWatch = null; watchedNavs.delete(old); } });
+      watchedNavs.add(nav);
       nav._sizeWatch = new ResizeObserver(() => {
         const cur = nav.querySelector('.insights-tab.active');
         if (!cur || !cur.offsetWidth || !nav.isConnected) return;
