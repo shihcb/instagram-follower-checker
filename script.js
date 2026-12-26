@@ -3072,6 +3072,29 @@ function ensureAccountSelected(username, { renderResults = true } = {}) {
 // pending, close friends, blocked, restricted) are kept per account, apart
 // from lists 1 and 2: shown in list 3's results tab (features.js). A list
 // that's null was never imported; [] was imported and is empty.
+// A list file no username could be found in: does it hold people all the
+// same (a changed export, a file cut short), or is it a list with no one in
+// it? The first is left alone ("couldn’t be read", the old list kept); the
+// second is an empty list. People show as a link to a profile (not the
+// page's own help / privacy footer, nor a bare link home: those made an
+// HTML list with no one left in it "unreadable" — whoever was unblocked
+// stayed listed, and an account following no one couldn't be imported as
+// HTML), as an export's entries, as any filled list in JSON, or as dates in
+// a page. Nothing at all in the file is not a list.
+function holdsUnreadPeople(text) {
+  const t = String(text || '').replace(/^\uFEFF/, '').trim();
+  if (!t) return true;
+  if (/string_list_data|instagr\.am\/[\w.]/i.test(t)) return true;
+  if (/(?:^|[^\w.-])(?:(?!help\.|privacycenter\.|about\.)[\w-]+\.)*instagram\.com\/[\w.?%]/i.test(t)) return true;
+  if (t[0] === '{' || t[0] === '[') {
+    try {
+      const filled = (v, depth) => depth < 6 && v && typeof v === 'object' && (Array.isArray(v) ? v.length > 0 : Object.values(v).some(x => filled(x, depth + 1)));
+      return !!filled(JSON.parse(t), 0);
+    } catch (e) { return true; } // (cut short)
+  }
+  if (t.includes('<')) return !!findExportDate(t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' '));
+  return false;
+}
 const EXTRA_LIST_KINDS = ['pending', 'closeFriends', 'blocked', 'restricted'];
 function extraListKind(nameLower) {
   if (!/\.(html|json|txt)$/.test(nameLower)) return null;
@@ -3510,7 +3533,7 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
       const kind = listKindOf(text);
       if (kind && kind !== item.type) item.type = kind;
     }
-    const unreadable = mainFiles.filter(item => !item.parsed.length && (!item.text.trim() || /instagram\.com\/|string_list_data/.test(item.text)));
+    const unreadable = mainFiles.filter(item => !item.parsed.length && holdsUnreadPeople(item.text));
     if (unreadable.length) {
       await showSiteAlert('lists couldn’t be read', unreadable.map(item => item.file.name).join(', '));
       return false;
@@ -3636,9 +3659,7 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
     for (const item of extraFiles) {
       const text = await readFileText(item.file);
       const parsed = parseInput(text) || [];
-      // (profile links only: the page's own "help.instagram.com" footer made an HTML list with no one left in it
-      // "unreadable", and whoever was unblocked or unrestricted stayed listed)
-      if (!parsed.length && (!text.trim() || /\/\/(?:www\.)?instagram\.com\/|string_list_data/.test(text))) { unreadableKinds.add(item.kind); continue; }
+      if (!parsed.length && holdsUnreadPeople(text)) { unreadableKinds.add(item.kind); continue; }
       found[item.kind] = (found[item.kind] || []).concat(parsed);
     }
     const lists = readExtraLists(state.selectedAccountUsername);
