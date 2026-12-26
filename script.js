@@ -9087,13 +9087,17 @@ function initAuth() {
     // they're lost with the log-out — nothing is kept on this device, and
     // only closing the tab asked.
     const unsent = () => !!currentUser && !hasPendingCloudPush() && storageGet(CLOUD_DIRTY_KEY) === currentUser.id;
+    let unsaved = false; // ("log out" answered to the question below)
     if (unsent()) {
       workButton(btn, true);
       try { await flushCloudPush(); } catch (err) {}
       workButton(btn, false);
-      if (unsent() && !(await showSiteConfirm('log out without saving?', 'your latest changes couldn’t be saved to the cloud', 'log out', 'cancel'))) {
-        btn._leaving = false;
-        return;
+      if (unsent()) {
+        if (!(await showSiteConfirm('log out without saving?', 'your latest changes couldn’t be saved to the cloud', 'log out', 'cancel'))) {
+          btn._leaving = false;
+          return;
+        }
+        unsaved = true;
       }
     }
     // (kept till the sign-out is done: the button, faded out but still
@@ -9102,7 +9106,11 @@ function initAuth() {
     playAppExit();
     // Upload any batched changes while still signed in — alongside the
     // animation rather than after it.
-    const upload = flushCloudPush().catch(err => console.error('Error syncing before sign out:', err));
+    // (asked about just now and let go: one more try, but not waited on
+    // past the exit — with no connection the page stood faded out, blank,
+    // for seven seconds more while it failed again)
+    const sending = flushCloudPush().catch(err => console.error('Error syncing before sign out:', err));
+    const upload = unsaved ? Promise.race([sending, new Promise(resolve => setTimeout(resolve, 1500))]) : sending;
 
     setTimeout(async () => {
       try {
