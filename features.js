@@ -2363,7 +2363,36 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       // Its page is only reused while it's still sliding (turning round);
       // one put away earlier is drawn again — the data may have changed
       // since (an import on the results, say).
-      if (!live || live.dataset.view !== view || !at.has(altView)) { panes().filter(p => p !== live).forEach(p => p.remove()); renderView(false, true); altView.scrollTop = 0; }
+      let turned = null;
+      if (live && live.dataset.view !== view && at.has(altView)) {
+        // The box turning round for ANOTHER view (a view, the results, a
+        // different view, all within one push): its page leaves inside it
+        // and the new one comes in, as between two views — the page was
+        // redrawn in place, one view's words swapped for another's in a
+        // box still half-way across.
+        let target = panes().find(p => p.dataset.view === view);
+        const others = panes().filter(p => p !== target);
+        const scroll = altView.scrollTop;
+        others.forEach(p => { if (!p.classList.contains('pane-leaving')) { p.classList.add('pane-leaving'); p.style.top = `${12 - scroll}px`; } });
+        if (target) {
+          target.classList.remove('pane-leaving');
+          target.style.top = '';
+          altView._html = renderView(true);
+        } else {
+          const scrolled = others.flatMap(p => [...p.querySelectorAll('.changes-nav')].filter(el => el.scrollLeft).map(el => [el, el.scrollLeft]));
+          others.forEach(p => p.remove());
+          renderView(false, true);
+          target = altView.querySelector(':scope > .insights-pane');
+          others.forEach(p => altView.appendChild(p));
+          scrolled.forEach(([el, x]) => { el.scrollLeft = x; });
+          // (in from the side its tab is on, seen from the page it replaces)
+          at.set(target, { x: (ids.indexOf(view) > ids.indexOf(live.dataset.view) ? 1 : -1) * w, o: PUSH_DIM, v: 0 });
+        }
+        altView.scrollTop = 0;
+        leaving.push(...others);
+        turned = target;
+      }
+      else if (!live || live.dataset.view !== view || !at.has(altView)) { panes().filter(p => p !== live).forEach(p => p.remove()); renderView(false, true); altView.scrollTop = 0; }
       else {
         altView._html = renderView(true);
         // The page that's coming back was drawn off-centre inside the box:
@@ -2381,7 +2410,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
           else p.remove();
         });
       }
-      incoming = [altView];
+      incoming = turned ? [turned, altView] : [altView];
     } else {
       // View to view inside the box: the page you go to may still be on its
       // way out — it turns round; otherwise it's drawn.
