@@ -8078,8 +8078,10 @@ body.auth-logged-out #auth-form-view,
 }
 
 /* Settings open over select mode: the select bar steps aside (it sat over
-   the panel's foot and took its taps — "log out" unfollowed the picks) */
-body:has(#auth-dropdown.show) .row-select-bar {
+   the panel's foot and took its taps — "log out" unfollowed the picks).
+   Not while logged out: the logged-out page is that same panel, shown, and
+   the preview's select mode never got its bar. */
+body:not(.auth-logged-out):has(#auth-dropdown.show) .row-select-bar {
   opacity: 0 !important;
   pointer-events: none !important;
   transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1);

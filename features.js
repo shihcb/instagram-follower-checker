@@ -1945,6 +1945,9 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     selectBar.style.top = `${(top + bottom) / 2}px`;
   }
   window.addEventListener('resize', () => { if (selectMode) placeSelectBar(); });
+  // (and as the page scrolls under it — the logged-out page's preview
+  // scrolls inside its own panel: the bar stays over lists 1 and 2)
+  document.addEventListener('scroll', () => { if (selectMode && selectBar && selectBar.classList.contains('over-lists')) placeSelectBar(); }, { capture: true, passive: true });
   // (and as lists 1 and 2 change size: widened past 1024px, it was placed
   // while they were still coming in, 2px wide, and left half off the screen)
   if (window.ResizeObserver) {
