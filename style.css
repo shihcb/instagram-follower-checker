@@ -1323,13 +1323,20 @@ button:disabled *,
   .results-dropdowns-group .dropdown-wrapper {
     flex: 1 1 auto;
   }
-  #toggle-preview-unfollowed .chevron-icon,
-  #toggle-preview-starred .chevron-icon,
-  #btn-add-account .chevron-icon {
-    display: none;
-  }
   .results-dropdowns-group .import-button-row {
     min-width: 0;
+  }
+}
+/* (the arrows go on a computer's narrow card only, where the menus share
+   a row: a 320px phone, each menu on a row of its own, lost them too —
+   phones keep the arrows) */
+@media (min-width: 1025px) {
+  @container card-unfollowers (max-width: 349px) {
+    #toggle-preview-unfollowed .chevron-icon,
+    #toggle-preview-starred .chevron-icon,
+    #btn-add-account .chevron-icon {
+      display: none;
+    }
   }
 }
 
