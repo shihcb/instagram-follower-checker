@@ -360,7 +360,40 @@ function setTheme(theme) {
     clearTimeout(root._themeTimer);
     root._themeTimer = setTimeout(() => root.classList.remove('theme-fade'), 1600) // (a second: colours handed down from one that's still easing ease after it — a link in a row snapped once it ended at 500ms);
   }
+  // The theme buttons' own icon and word cross over too (the colours eased,
+  // but "dark" turned to "light" and the moon to the sun in one frame): the
+  // old ones fade out where they were, the new ones in.
+  const crossing = root.classList.contains('theme-fade') && typeof Element.prototype.animate === 'function';
+  const olds = [];
+  if (crossing) {
+    document.querySelectorAll('#theme-toggle-in-menu, #landing-theme-toggle').forEach(btn => {
+      if (!btn.getClientRects().length) return;
+      const box = btn.getBoundingClientRect();
+      [...btn.children].forEach(c => {
+        if (c.classList.contains('theme-ghost') || !c.getClientRects().length) return;
+        const r = c.getBoundingClientRect();
+        const g = c.cloneNode(true);
+        g.setAttribute('class', (c.tagName.toLowerCase() === 'svg' ? 'theme-icon ' : '') + 'theme-ghost');
+        g.setAttribute('aria-hidden', 'true');
+        Object.assign(g.style, { position: 'absolute', left: `${r.left - box.left - btn.clientLeft}px`, top: `${r.top - box.top - btn.clientTop}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0', pointerEvents: 'none', display: 'block' });
+        olds.push([btn, g]);
+      });
+    });
+  }
   elements.html.setAttribute('data-theme', theme);
+  if (crossing) {
+    const timing = { duration: 450, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' };
+    const done = new Set();
+    olds.forEach(([btn, g]) => {
+      btn.querySelectorAll('.theme-ghost').forEach(x => { if (!olds.some(o => o[1] === x)) x.remove(); }); // (a quick second tap: the first's leftovers go)
+      if (getComputedStyle(btn).position === 'static') btn.style.position = 'relative';
+      btn.appendChild(g);
+      g.animate([{ opacity: 1 }, { opacity: 0 }], { ...timing, fill: 'forwards' }).finished.then(() => g.remove(), () => g.remove());
+      if (done.has(btn)) return;
+      done.add(btn);
+      [...btn.children].forEach(c => { if (!c.classList.contains('theme-ghost') && c.getClientRects().length) c.animate([{ opacity: 0 }, { opacity: 1 }], timing); });
+    });
+  }
   document.querySelector('meta[name="color-scheme"]').setAttribute('content', theme);
   
   let themeColorMeta = document.getElementById('theme-color-meta');
