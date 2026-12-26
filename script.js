@@ -9860,7 +9860,10 @@ noteTouch = (key) => {
   touched.set(key, was === undefined ? null : was);
 };
 async function cloudChangedElsewhere() {
-  if (cloudSeenAt === null) return false;
+  // (asked even when this device found no saved copy as it loaded: a
+  // second tab or device, open since before the first save, sent its own
+  // empty lists over the first import another one had just saved — the
+  // account gone from every device)
   const { data, error } = await supabaseClient.from('checker_data').select('updated_at').eq('user_id', currentUser.id).maybeSingle();
   if (error) throw error;
   const at = data ? cloudStamp(data.updated_at) : null;
