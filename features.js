@@ -755,7 +755,11 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     // Kept here first, until they're up (dropFromDevice below): the app
     // closed or reloaded while they were on their way left the import
     // listed with no files, for good — they were kept only after a failure.
-    await keepOnDevice(key, n, stored, uid, date).catch(e => console.error('[features] keeping the import files failed:', e));
+    // (waited for 3s at most: a device whose storage never answers held the upload back for good)
+    await Promise.race([
+      keepOnDevice(key, n, stored, uid, date).catch(e => console.error('[features] keeping the import files failed:', e)),
+      new Promise(resolve => setTimeout(resolve, 3000)),
+    ]);
     try {
       await cloudPut(key, { zip: 't', date }, makeZip(stored, date), uid);
     } catch (err) {
@@ -779,7 +783,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     // them up again and marks the import as having them: dropped first, the zip sat in the cloud with its import saying
     // it had none, for good)
     if (!currentUser || currentUser.id !== uid) { await keepOnDevice(key, n, stored, uid, date).catch(() => {}); return true; }
-    await dropFromDevice(key, n, date).catch(() => {});
+    await Promise.race([dropFromDevice(key, n, date).catch(() => {}), new Promise(resolve => setTimeout(resolve, 3000))]); // (as above: it never came back, the import never marked as saved)
     // The import before this one is no longer the latest: unless it was a
     // full save, it keeps just its changes.
     // (this import found by its date: renumbered meanwhile, its old number was another's)
