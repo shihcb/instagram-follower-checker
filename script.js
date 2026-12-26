@@ -8384,6 +8384,16 @@ function initAuth() {
       // account editor's name. Closed by their own ✕: a question is answered "cancel")
       if ((session ? session.user.id : null) !== (currentUser ? currentUser.id : null) && !isInitialAuthCheck) {
         document.querySelectorAll('.modal-overlay.show .modal-close-btn, .love-overlay.show #love-close-btn').forEach(x => { try { x.click(); } catch (e) {} });
+        // (and the menus: the import files menu stayed open over the logged-out
+        // page, compare's picker with the last person's account names in it)
+        [[elements.addAccountDropdownMenu, elements.btnAddAccount], [elements.listUnfollowed, elements.togglePreviewUnfollowed], [elements.listStarred, elements.togglePreviewStarred]].forEach(([menu, btn]) => {
+          if (menu && menu.classList.contains('show')) { menu.classList.remove('show'); if (btn) btn.classList.remove('active'); }
+        });
+        document.querySelectorAll('.compare-pick .dropdown-menu.show').forEach(menu => {
+          menu.classList.remove('show'); menu.inert = true;
+          const btn = menu.parentElement && menu.parentElement.querySelector('.compare-pick-btn');
+          if (btn) btn.classList.remove('active');
+        });
       }
       // (another person in with no log-out first — another tab, a reset
       // link: the last one's account, lists and undo steps went on, and
