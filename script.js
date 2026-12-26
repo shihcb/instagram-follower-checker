@@ -886,7 +886,7 @@ function parseJSON(text) {
         // Not a profile (a hashtag's page, say): not an account.
         const username = isProfileHref(obj.href) ? cleanUsername(obj.value) : null;
         if (!username) return;
-        const timestamp = obj.timestamp ? new Date(obj.timestamp * 1000) : null;
+        const timestamp = exportDate(obj.timestamp);
         results.push({
           username: normalizeUsername(username),
           originalUsername: username,
@@ -906,7 +906,7 @@ function parseJSON(text) {
           if (item && typeof item.href === 'string' && item.href && !isProfileHref(item.href)) return; // a hashtag's page, say
           const username = cleanUsername(item && item.value) || cleanUsername(obj.title) || usernameFromProfileHref(item && item.href);
           if (username) {
-            const timestamp = item && item.timestamp ? new Date(item.timestamp * 1000) : null;
+            const timestamp = exportDate(item && item.timestamp);
             results.push({
               username: normalizeUsername(username),
               originalUsername: username,
@@ -2081,6 +2081,17 @@ function showResultsEmpty(fade) {
   el.classList.remove('hidden');
   if (window.igFeatures && window.igFeatures.centerEmpties) window.igFeatures.centerEmpties();
   if (fade && !was) fadeEmptyIn(el);
+}
+
+// An export's "timestamp" as a date: seconds since 1970, as Instagram
+// writes them — or milliseconds (13 digits: read as seconds they made the
+// year 55,840, in the csv's "followed" column and first in "newest first");
+// nothing readable, or before 1970, is no date.
+function exportDate(ts) {
+  const n = typeof ts === 'string' && ts.trim() !== '' ? Number(ts) : ts;
+  if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0) return null;
+  const d = new Date(Math.abs(n) >= 1e11 ? n : n * 1000);
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
 // Opens someone's Instagram profile: on a phone straight in the Instagram
