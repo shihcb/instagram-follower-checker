@@ -2181,6 +2181,7 @@ function exportDate(ts) {
 // the website in the browser first); on a computer the website, in a new
 // tab. No app on the phone: the website after a moment.
 const IS_PHONE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let openingInstagramApp = false;
 function openInstagramProfile(username, webUrl) {
   const url = webUrl || `https://www.instagram.com/${encodeURIComponent(username || '')}/`;
   const native = window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform();
@@ -2188,6 +2189,11 @@ function openInstagramProfile(username, webUrl) {
   let left = false;
   const onHide = () => { if (document.hidden) left = true; };
   document.addEventListener('visibilitychange', onHide);
+  // (handing over to the Instagram app doesn't leave this page: the browser
+  // isn't to ask "leave site?" for it while a save is waiting — see
+  // beforeunload; the website a moment later, in this tab, does leave)
+  openingInstagramApp = true;
+  setTimeout(() => { openingInstagramApp = false; }, 1000);
   window.location.href = `instagram://user?username=${encodeURIComponent(username)}`;
   setTimeout(() => {
     document.removeEventListener('visibilitychange', onHide);
@@ -9804,6 +9810,7 @@ window.addEventListener('online', retryCloudPush);
 // changes went with the page, unasked — only "log out" asked first. The
 // browser now asks before leaving; with nothing waiting it doesn't.
 window.addEventListener('beforeunload', (e) => {
+  if (openingInstagramApp) return;
   if (!currentUser || storageGet(CLOUD_DIRTY_KEY) !== currentUser.id) return;
   // (waiting to be sent again, or on its way for seconds already — the
   // cloud's library tries a few times before it gives up)
