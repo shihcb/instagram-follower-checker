@@ -6882,6 +6882,18 @@ html.theme-fade:not(#_):not(#_), html.theme-fade:not(#_):not(#_) *:not([style*="
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
+/* (rows out of sight as the theme changes — setTheme marks them — take
+   their new colours at once: easing them too cost the ones in sight their
+   frames) */
+html.theme-fade:not(#_):not(#_):not(#__) .theme-still,
+html.theme-fade:not(#_):not(#_):not(#__) .theme-still *,
+html.theme-fade:not(#_):not(#_):not(#__) .theme-still::before,
+html.theme-fade:not(#_):not(#_):not(#__) .theme-still::after,
+html.theme-fade:not(#_):not(#_):not(#__) .theme-still *::before,
+html.theme-fade:not(#_):not(#_):not(#__) .theme-still *::after {
+  transition: none !important;
+}
+
 html.theme-fade:not(#_):not(#_) .auth-dropdown, html.theme-fade:not(#_):not(#_) .love-overlay {
   transition-property: background-color, color, border-color, fill, stroke, box-shadow, outline-color, text-decoration-color, visibility,
     opacity, transform, translate, scale, width, height, max-height, min-height, margin, padding, top, right, bottom, left, clip-path, filter, flex, flex-basis, gap !important;

@@ -356,9 +356,28 @@ function setTheme(theme) {
   // (never with the phone's Reduce Motion on: straight to the new colours)
   const still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   if (!still && document.readyState === 'complete' && root.getAttribute('data-theme') && root.getAttribute('data-theme') !== theme) {
+    // (rows nobody can see change at once: a long list draws sixty rows, some
+    // fifty of them below its box's foot, and every one of their colours
+    // eased too — two thousand elements a frame, the switch at six frames a
+    // second with a big account)
+    document.querySelectorAll('.theme-still').forEach(r => r.classList.remove('theme-still'));
+    try {
+      const vh = window.innerHeight, vw = window.innerWidth;
+      const boxes = new Map();
+      document.querySelectorAll('.user-row, .parsed-item').forEach(r => {
+        const b = r.getBoundingClientRect();
+        let seen = (b.width || b.height) && b.bottom > 0 && b.top < vh && b.right > 0 && b.left < vw;
+        if (seen && r.parentElement) {
+          let box = boxes.get(r.parentElement);
+          if (!box) boxes.set(r.parentElement, box = r.parentElement.getBoundingClientRect());
+          seen = b.bottom > box.top && b.top < box.bottom;
+        }
+        if (!seen) r.classList.add('theme-still');
+      });
+    } catch (e) {}
     root.classList.add('theme-fade');
     clearTimeout(root._themeTimer);
-    root._themeTimer = setTimeout(() => root.classList.remove('theme-fade'), 1600) // (a second: colours handed down from one that's still easing ease after it — a link in a row snapped once it ended at 500ms);
+    root._themeTimer = setTimeout(() => { root.classList.remove('theme-fade'); document.querySelectorAll('.theme-still').forEach(r => r.classList.remove('theme-still')); }, 1600) // (a second: colours handed down from one that's still easing ease after it — a link in a row snapped once it ended at 500ms);
   }
   // The theme buttons' own icon and word cross over too (the colours eased,
   // but "dark" turned to "light" and the moon to the sun in one frame): the
