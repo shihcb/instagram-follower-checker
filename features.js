@@ -2152,7 +2152,21 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
         return;
       }
       const box = e.target.closest('.insights-stat');
-      if (box) { safe(() => goToStat([...box.parentNode.children].indexOf(box)), 'stat box'); return; }
+      if (box) {
+        // (pressed from the keyboard and its view goes: the focus moves to the view's tab — it went to nothing with the box)
+        let viaKeys = false;
+        try { viaKeys = box.matches(':focus-visible'); } catch (err) { /* an old browser: left alone */ }
+        safe(() => goToStat([...box.parentNode.children].indexOf(box)), 'stat box');
+        // (looked at a few times: the view changes a moment later, its old pane goes after its push)
+        if (viaKeys) [0, 120, 700].forEach(ms => setTimeout(() => {
+          const at = document.activeElement;
+          if (at && at !== document.body && at !== box) return; // (the focus is somewhere by now)
+          if (at === box && box.isConnected && !box.closest('.pane-leaving')) return; // (its view stayed)
+          const tab = viewNav && viewNav.querySelector('button.active');
+          if (tab) tab.focus({ preventScroll: true });
+        }, ms));
+        return;
+      }
       const tab = e.target.closest('[data-sub]');
       if (tab) { e.stopPropagation(); showAltSub(tab.dataset.sub); }
     });
@@ -2955,7 +2969,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
         const sa = new Set(fa.map(u => u.username)), sb = new Set(fb.map(u => u.username));
         const nameOf = (v) => `@${esc((accounts.find(x => x.originalUsername.toLowerCase() === v) || {}).username || v)}`;
         const chevron = '<svg class="chevron-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
-        const pick = (v) => `<div class="compare-pick dropdown-wrapper" data-v="${esc(v)}"><button type="button" class="dd-btn compare-pick-btn" aria-label="account" aria-haspopup="true"><span class="compare-pick-label glide-box"><span class="glide-inner">${nameOf(v)}</span></span>${chevron}</button><div class="dropdown-menu compare-menu" inert>${opts(v)}</div></div>`;
+        const pick = (v) => `<div class="compare-pick dropdown-wrapper" data-v="${esc(v)}"><button type="button" class="dd-btn compare-pick-btn" aria-label="account ${nameOf(v)}" aria-haspopup="true"><span class="compare-pick-label glide-box"><span class="glide-inner">${nameOf(v)}</span></span>${chevron}</button><div class="dropdown-menu compare-menu" inert>${opts(v)}</div></div>`;
         // A side with nobody in it isn't shown at all (its heading on its
         // own read as the other side's heading repeated).
         // (a side with no followers imported isn't compared: everyone on the other side read as following only that one)
@@ -3027,6 +3041,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
         const label = p.querySelector('.compare-pick-label');
         swapText(label.querySelector('.glide-inner'), f.querySelector('.compare-pick-label').textContent);
         queueGlide(label); // (a longer or shorter name: measured again — it glides only when it doesn't fit)
+        p.querySelector('.compare-pick-btn').setAttribute('aria-label', f.querySelector('.compare-pick-btn').getAttribute('aria-label')); // (which account, not just "account")
         p.querySelectorAll('.compare-menu .dropdown-item-btn').forEach(b => b.classList.toggle('on', b.dataset.v === f.dataset.v));
       });
     }
