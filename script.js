@@ -6110,6 +6110,12 @@ function exitListRow(rowEl, onComplete, { shrinkBox, finalBoxHeight } = {}) {
       container.style.height = '';
     }
     onComplete();
+    // (over once its slide and its scroll hold are: it stayed "in flight"
+    // for its timer's full 1.2s — twice the slide and more, for a space
+    // that this kind of removal never has to close — and an undo tapped in
+    // that time, its button already lit, waited up to 0.7s before it did
+    // anything)
+    setTimeout(exitDone, 200);
   });
   onRowExitStarted(rowEl);
   stepRowMotion(); // apply now, so anything measuring right after sees it
