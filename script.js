@@ -9753,8 +9753,10 @@ function hasPendingCloudPush() {
 // finishes with newer changes waiting leaves them marked as unsent.
 let cloudChangeGen = 0;
 let cloudPushChain = Promise.resolve(true);
+let cloudPushBegan = 0; // (when the save now on its way set off — one long on its way is one in trouble: see beforeunload)
 function queueCloudPush() {
-  cloudPushChain = cloudPushChain.then(() => pushToCloudNow(), () => pushToCloudNow());
+  const run = async () => { cloudPushBegan = Date.now(); try { return await pushToCloudNow(); } finally { cloudPushBegan = 0; } };
+  cloudPushChain = cloudPushChain.then(run, run);
   return cloudPushChain;
 }
 
@@ -9797,6 +9799,18 @@ function retryCloudPush() {
   if (cloudReady && currentUser && storageGet(CLOUD_DIRTY_KEY) === currentUser.id && !hasPendingCloudPush()) queueCloudPush();
 }
 window.addEventListener('online', retryCloudPush);
+// A reload or a closed tab while a save is waiting to be sent again (no
+// connection, the cloud refusing): nothing is kept on the device, so those
+// changes went with the page, unasked — only "log out" asked first. The
+// browser now asks before leaving; with nothing waiting it doesn't.
+window.addEventListener('beforeunload', (e) => {
+  if (!currentUser || storageGet(CLOUD_DIRTY_KEY) !== currentUser.id) return;
+  // (waiting to be sent again, or on its way for seconds already — the
+  // cloud's library tries a few times before it gives up)
+  if (cloudRetryTimer === null && !(cloudPushBegan && Date.now() - cloudPushBegan > 2500)) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') flushCloudPush();
