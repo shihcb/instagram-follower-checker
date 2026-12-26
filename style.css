@@ -1723,7 +1723,7 @@ body.hide-shortcuts #keyboard-hints {
   background: rgba(255, 255, 255, 0.03) !important;
   border-color: rgba(255, 255, 255, 0.07) !important;
   color: rgba(255, 255, 255, 0.35) !important;
-  opacity: 0.5 !important;
+  opacity: 0.45 !important; /* (as in light, and as every other switched-off control: it was .5 here alone) */
 }
 
 /* Row & Dropdown Action Buttons: White in dark mode, clean in light mode */
