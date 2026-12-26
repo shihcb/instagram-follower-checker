@@ -10520,7 +10520,8 @@ if (!IS_MAC) {
     });
     // (which account is on screen: its chip is a button that stays pressed)
     document.querySelectorAll('.account-chip').forEach(chip => set(chip, 'aria-pressed', chip.classList.contains('active') ? 'true' : 'false'));
-    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    // (the love note too: the one window read out as loose words)
+    document.querySelectorAll('.modal-overlay, .love-overlay').forEach(overlay => {
       const box = overlay.firstElementChild;
       if (!box) return;
       set(box, 'role', 'dialog');
