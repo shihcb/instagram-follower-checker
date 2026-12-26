@@ -752,6 +752,10 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   // (moveLocalFilesToCloud) — the latest import's files are never lost.
   async function uploadImport(key, n, stored, date) {
     const uid = currentUser && currentUser.id;
+    // Kept here first, until they're up (dropFromDevice below): the app
+    // closed or reloaded while they were on their way left the import
+    // listed with no files, for good — they were kept only after a failure.
+    await keepOnDevice(key, n, stored, uid, date).catch(e => console.error('[features] keeping the import files failed:', e));
     try {
       await cloudPut(key, { zip: 't', date }, makeZip(stored, date), uid);
     } catch (err) {

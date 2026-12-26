@@ -10060,9 +10060,11 @@ function updateResetReminderUI() {
 
   const importedAtRaw = storageGet(getImportDateKey(state.selectedAccountUsername));
 
-  applyResetDue(importedAtRaw ? parseInt(importedAtRaw, 10) + RESET_REMINDER_MS : null);
+  // (a date that isn't a number — an odd cloud row — counts as none: it read "NaN days left")
+  const importedAtOk = !!importedAtRaw && Number.isFinite(parseInt(importedAtRaw, 10));
+  applyResetDue(importedAtOk ? parseInt(importedAtRaw, 10) + RESET_REMINDER_MS : null);
 
-  if (!importedAtRaw) {
+  if (!importedAtOk) {
     box.classList.remove('overdue');
     swapText(valueEl, 'not started');
     swapText(detailEl, ''); // (labels and buttons only: "not started" says it)
@@ -10072,7 +10074,9 @@ function updateResetReminderUI() {
 
   const importedAt = parseInt(importedAtRaw, 10);
   const now = Date.now();
-  const remainingMs = (importedAt + RESET_REMINDER_MS) - now;
+  // (never more than the week itself: an import made while the device's
+  // clock was ahead read "372 days left" once the clock was right)
+  const remainingMs = Math.min(RESET_REMINDER_MS, (importedAt + RESET_REMINDER_MS) - now);
   // (with its year when it isn't this one's: "imported september 18" for one
   // over a year old read as this september)
   const importedDate = new Date(importedAt);
