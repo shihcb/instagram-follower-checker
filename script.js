@@ -722,13 +722,19 @@ function showSiteConfirmNow(title, message, confirmText = 'confirm', cancelText 
       overlay.removeEventListener('click', onOverlayClick);
     }
 
+    // (a typed password doesn't stay behind in the closed window's field)
+    const forget = () => { if (field && input && input.type === 'password') input.value = ''; };
+
     function onOk() {
+      const answer = field ? (input ? input.value : '') : true;
       cleanup();
-      resolve(field ? (input ? input.value : '') : true);
+      forget();
+      resolve(answer);
     }
 
     function onCancel() {
       cleanup();
+      forget();
       resolve(field ? null : false);
     }
 
@@ -5239,7 +5245,7 @@ function scrollGlide(box, target) {
 // — the browser's "smooth" has its own speed and curve, different in each
 // browser, and doesn't stop for Reduce Motion. The nearest thing that
 // scrolls and needs to is moved; a wheel, a finger or a key takes over.
-function glideIntoView(el, block = 'nearest') {
+function glideIntoView(el, block = 'nearest', last = false) {
   if (!el || !el.getClientRects().length) return;
   const r = el.getBoundingClientRect();
   const plan = (sc) => {
@@ -5253,7 +5259,7 @@ function glideIntoView(el, block = 'nearest') {
     else if (top < 0 || r.height > viewH) delta = top;
     else if (bottom > viewH) delta = bottom - viewH;
     const to = Math.max(0, Math.min(max, from + delta));
-    return Math.abs(to - from) < 1 ? null : { from, to, set: y => { if (page) window.scrollTo(0, y); else sc.scrollTop = y; } };
+    return Math.abs(to - from) < (last ? 2 : 1) ? null : { from, to, set: y => { if (page) window.scrollTo(0, y); else sc.scrollTop = y; } };
   };
   let move = null;
   for (let sc = el.parentElement; sc && sc !== document.body && sc !== document.documentElement && !move; sc = sc.parentElement) {
@@ -5271,7 +5277,11 @@ function glideIntoView(el, block = 'nearest') {
   const step = (now) => {
     const k = Math.min(1, (now - t0) / ROW_MOTION_MS);
     move.set(move.from + (move.to - move.from) * rowEase(k));
-    if (k < 1) frame = requestAnimationFrame(step); else stop();
+    if (k < 1) { frame = requestAnimationFrame(step); return; }
+    stop();
+    // (what it was heading for moved meanwhile — a card changing height
+    // under it: once more, to where it is now)
+    if (!last) glideIntoView(el, block, true);
   };
   frame = requestAnimationFrame(step);
 }
