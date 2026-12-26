@@ -584,7 +584,7 @@
     if (phoneLayout.matches) showMobileListNow('unfollowers');
     if (first && currentView === 'changes') showAltSub(first);
     else { if (first) subTab.changes = first; showView('changes'); }
-    viewNav && viewNav.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    viewNav && window.glideIntoView(viewNav);
   }
   function recordChanges(accountUsername) {
     const key = accountUsername ? accountUsername.toLowerCase() : '_global_';
@@ -3269,7 +3269,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     if (i === 0 || i === 1) {
       const card = document.getElementById(i === 0 ? 'card-following' : 'card-followers');
       if (!card) return;
-      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      window.glideIntoView(card);
       card.classList.remove('card-flash');
       void card.offsetWidth;
       card.classList.add('card-flash');
@@ -3283,7 +3283,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       const toggle = document.getElementById(i === 4 ? 'toggle-preview-unfollowed' : 'toggle-preview-starred');
       const menu = document.getElementById(i === 4 ? 'list-unfollowed' : 'list-starred');
       if (!toggle || !menu || toggle.getAttribute('aria-disabled') === 'true') return;
-      toggle.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      window.glideIntoView(toggle);
       // After this tap has finished (the page's "tap outside closes menus"
       // would shut it straight away otherwise).
       if (!menu.classList.contains('show')) setTimeout(() => toggle.click(), 0);

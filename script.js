@@ -660,6 +660,14 @@ function showSiteConfirmNow(title, message, confirmText = 'confirm', cancelText 
       input.value = field ? field.value || '' : '';
       input.placeholder = field ? field.placeholder || '' : '';
       input.type = field && field.type ? field.type : 'text'; // ('password': a new password, hidden as it's typed)
+      // (its name for a screen reader is what it asks for — the new
+      // password's field was read out as "instagram username" — and a
+      // new password is offered to the device's password keeper)
+      const pw = input.type === 'password';
+      input.setAttribute('aria-label', ((field && field.placeholder) || '@username').replace(/^@/, 'instagram '));
+      input.setAttribute('autocomplete', pw ? 'new-password' : 'off');
+      if (pw) { input.removeAttribute('data-lpignore'); input.removeAttribute('data-1p-ignore'); }
+      else { input.setAttribute('data-lpignore', 'true'); input.setAttribute('data-1p-ignore', 'true'); }
     }
 
     titleEl.textContent = title.toLowerCase();
@@ -5227,6 +5235,48 @@ function scrollGlide(box, target) {
 // until the content's bottom meets the view's bottom; your own scroll or
 // touch takes over at once. While a text box has focus the page keeps its
 // length (the keyboard coming and going isn't the page getting shorter).
+// A scroll to something goes on the app's own motion (450ms on the curve)
+// — the browser's "smooth" has its own speed and curve, different in each
+// browser, and doesn't stop for Reduce Motion. The nearest thing that
+// scrolls and needs to is moved; a wheel, a finger or a key takes over.
+function glideIntoView(el, block = 'nearest') {
+  if (!el || !el.getClientRects().length) return;
+  const r = el.getBoundingClientRect();
+  const plan = (sc) => {
+    const page = !sc;
+    const viewTop = page ? 0 : sc.getBoundingClientRect().top, viewH = page ? window.innerHeight : sc.clientHeight;
+    const from = page ? window.scrollY : sc.scrollTop;
+    const max = (page ? document.documentElement.scrollHeight : sc.scrollHeight) - viewH;
+    const top = r.top - viewTop, bottom = r.bottom - viewTop;
+    let delta = 0;
+    if (block === 'center') delta = top + r.height / 2 - viewH / 2;
+    else if (top < 0 || r.height > viewH) delta = top;
+    else if (bottom > viewH) delta = bottom - viewH;
+    const to = Math.max(0, Math.min(max, from + delta));
+    return Math.abs(to - from) < 1 ? null : { from, to, set: y => { if (page) window.scrollTo(0, y); else sc.scrollTop = y; } };
+  };
+  let move = null;
+  for (let sc = el.parentElement; sc && sc !== document.body && sc !== document.documentElement && !move; sc = sc.parentElement) {
+    if (sc.scrollHeight > sc.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(sc).overflowY)) move = plan(sc);
+  }
+  if (!move) move = plan(null);
+  if (!move) return;
+  if (reducedMotion()) { move.set(move.to); return; }
+  if (glideIntoView._stop) glideIntoView._stop();
+  let frame = 0;
+  const stop = () => { cancelAnimationFrame(frame); glideIntoView._stop = null; ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(t => window.removeEventListener(t, stop, true)); };
+  glideIntoView._stop = stop;
+  ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(t => window.addEventListener(t, stop, { capture: true, passive: true }));
+  const t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / ROW_MOTION_MS);
+    move.set(move.from + (move.to - move.from) * rowEase(k));
+    if (k < 1) frame = requestAnimationFrame(step); else stop();
+  };
+  frame = requestAnimationFrame(step);
+}
+window.glideIntoView = glideIntoView;
+
 function setupPageGlide() {
   const app = document.querySelector('.app-container');
   if (!app || !window.ResizeObserver) return;
@@ -8761,7 +8811,7 @@ function initAuth() {
       e.preventDefault();
       const authFormCard = document.getElementById('auth-form-card');
       if (authFormCard) {
-        authFormCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        glideIntoView(authFormCard, 'center');
       }
       if (elements.authEmail) {
         elements.authEmail.focus({ preventScroll: true });
@@ -8856,8 +8906,11 @@ function initAuth() {
         // (an email that already has an account: supabase answers as if it
         // worked, with no one behind it — "check your email" for one never sent)
         showAuthError('account couldn’t be created — that email already has an account');
-      } else {
+      } else if (data && data.user) {
         showAuthSuccess('account created — check your email to confirm it');
+      } else {
+        // (an answer with no one in it: nothing was made)
+        showAuthError('account couldn’t be created');
       }
     } else {
       // Supabase Log In
