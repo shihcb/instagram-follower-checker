@@ -9315,7 +9315,24 @@ async function pullFromCloudNow(uploadLocalFirst, stillWanted) {
     if (!mergingCloud) touched.clear();
 
     if (data) {
-      let rawStarred = data.starred || [];
+      // A row in an older or odd shape still loads: a list that came as
+      // text is read, usernames kept as plain strings become rows, a row
+      // missing one of its two names gets it from the other, and an empty
+      // entry is skipped — any of these stopped the load halfway, the lists
+      // blank (a row is never thrown away for being odd, only what isn't one).
+      const cloudList = (v) => {
+        if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { return []; } }
+        return Array.isArray(v) ? v : [];
+      };
+      const cloudUsers = (v) => cloudList(v).map(u => {
+        if (typeof u === 'string') u = { username: u, originalUsername: u };
+        if (!u || typeof u !== 'object' || u.__meta) return u && u.__meta ? u : null;
+        const name = typeof u.username === 'string' && u.username ? u.username : (typeof u.originalUsername === 'string' ? u.originalUsername : '');
+        if (!name) return null;
+        if (typeof u.username === 'string' && u.username && typeof u.originalUsername === 'string' && u.originalUsername) return u;
+        return { ...u, username: (typeof u.username === 'string' && u.username ? u.username : name).toLowerCase(), originalUsername: typeof u.originalUsername === 'string' && u.originalUsername ? u.originalUsername : name };
+      }).filter(Boolean);
+      let rawStarred = cloudUsers(data.starred);
       const metaItem = rawStarred.find(item => item && item.__meta);
 
       if (metaItem) {
@@ -9331,7 +9348,7 @@ async function pullFromCloudNow(uploadLocalFirst, stillWanted) {
         // nothing says otherwise. This used to pick the first account
         // whenever none was selected, so "no account" never survived a
         // reload, and an unselected/deleted account came back.
-        const findAccount = (name) => name
+        const findAccount = (name) => name && typeof name === 'string'
           ? state.instagramAccounts.find(acc => acc.originalUsername.toLowerCase() === name.toLowerCase())
           : null;
         const localRaw = storageGet('last_active_instagram_account');
@@ -9356,10 +9373,11 @@ async function pullFromCloudNow(uploadLocalFirst, stillWanted) {
         if (metaItem.accounts_data) {
           Object.keys(metaItem.accounts_data).forEach(key => {
             const itemData = metaItem.accounts_data[key];
-            if (itemData.following) storageSet(`following_users_${key}`, JSON.stringify(itemData.following));
-            if (itemData.followers) storageSet(`followers_users_${key}`, JSON.stringify(itemData.followers));
-            if (itemData.unfollowed) storageSet(`unfollowed_users_${key}`, JSON.stringify(itemData.unfollowed));
-            if (itemData.starred) storageSet(`starred_users_${key}`, JSON.stringify(itemData.starred));
+            if (!itemData || typeof itemData !== 'object') return;
+            if (itemData.following) storageSet(`following_users_${key}`, JSON.stringify(cloudUsers(itemData.following)));
+            if (itemData.followers) storageSet(`followers_users_${key}`, JSON.stringify(cloudUsers(itemData.followers)));
+            if (itemData.unfollowed) storageSet(`unfollowed_users_${key}`, JSON.stringify(cloudUsers(itemData.unfollowed)));
+            if (itemData.starred) storageSet(`starred_users_${key}`, JSON.stringify(cloudUsers(itemData.starred)));
             // Restore the weekly reset reminder's anchor date so it reflects real elapsed time on login.
             if (itemData.importDate) storageSet(`import_date_${key}`, itemData.importDate);
             else if (itemData.importDate === null) storageRemove(`import_date_${key}`); // (cleared on another device: an old one here came back)
@@ -9385,7 +9403,7 @@ async function pullFromCloudNow(uploadLocalFirst, stillWanted) {
 
       // Save stripped starred list and unfollowed list to localStorage
       storageSet('starred_users', JSON.stringify(rawStarred));
-      storageSet('unfollowed_users', JSON.stringify(data.unfollowed || []));
+      storageSet('unfollowed_users', JSON.stringify(cloudUsers(data.unfollowed)));
 
       // Restore account dataset if an account is selected, or default view if none
       if (state.selectedAccountUsername && !state.instagramAccounts.some(acc =>
