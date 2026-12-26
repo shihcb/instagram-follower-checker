@@ -7805,6 +7805,7 @@ html.is-logged-in .auth-dropdown {
 /* The dashboard's own, one by one */
 /* Block buttons, fields and choices: 10px corners */
 .btn.btn-block, #btn-confirm-ok, #btn-modal-delete, .love-close-btn, .export-option,
+[data-theme="dark"] #btn-confirm-ok, [data-theme="dark"] #btn-modal-delete, [data-theme="dark"] .btn-danger-soft.btn-block, /* (dark kept the older 12px on these: ok beside a 10px cancel) */
 .form-group input, .auth-form input[type="email"], .auth-form input[type="password"], .auth-form input[type="text"] { border-radius: 10px !important; }
 /* Primary buttons: no shadow */
 .btn-primary, [data-theme="dark"] .btn-primary, #btn-confirm-ok { box-shadow: none !important; }
