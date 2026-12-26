@@ -1017,8 +1017,13 @@ function findExportDate(text) {
   // ("2023年2月1日", "2023. 2. 1.", "2023/02/01"): never ambiguous. A date
   // of figures alone with its year last ("01.02.2023") is — day or month
   // first can't be told — and stays undated.
-  const ymd = /(?:^|\D)(\d{4})\s*[\u5E74\uB144./]\s*(\d{1,2})\s*[\u6708\uC6D4./]\s*(\d{1,2})(?!\d)/.exec(text);
-  return ymd && +ymd[2] >= 1 && +ymd[2] <= 12 ? at(+ymd[1], +ymd[2] - 1, +ymd[3]) : null;
+  // (standing by itself — after a space, with "年 月", ". " or "/" between —
+  // never figures inside a username or a link: the block's text holds both,
+  // and "@anna2023.05.12" with no date of its own was given that one)
+  const ymd = /(?:^|\s)(\d{4})(?:\s*\u5E74\s*(\d{1,2})\s*\u6708\s*(\d{1,2})(?!\d)|\s*\uB144\s*(\d{1,2})\s*\uC6D4\s*(\d{1,2})(?!\d)|\.\s+(\d{1,2})\.\s+(\d{1,2})(?![\d\p{L}_/])|\/(\d{1,2})\/(\d{1,2})(?![\d\p{L}_/]))/u.exec(text);
+  if (!ymd) return null;
+  const mo = +(ymd[2] || ymd[4] || ymd[6] || ymd[8]), da = +(ymd[3] || ymd[5] || ymd[7] || ymd[9]);
+  return mo >= 1 && mo <= 12 ? at(+ymd[1], mo - 1, da) : null;
 }
 
 /**
