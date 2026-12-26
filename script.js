@@ -10316,7 +10316,8 @@ if (!IS_MAC) {
 (function returnFocusToOpener() {
   const KINDS = '.modal-overlay, .dropdown-menu, .auth-dropdown';
   let byKey = false;
-  document.addEventListener('keydown', () => { byKey = true; }, true);
+  let keyAt = 0; // (when the last key was pressed: a window that closes by itself later was not closed by it)
+  document.addEventListener('keydown', () => { byKey = true; keyAt = Date.now(); }, true);
   ['pointerdown', 'touchstart'].forEach(type => document.addEventListener(type, () => { byKey = false; }, { capture: true, passive: true }));
   // What had the focus before the one that has it now (a window takes the
   // focus as it opens: its opener is the one before).
@@ -10341,7 +10342,7 @@ if (!IS_MAC) {
         // (what opened a window is gone, or goes a moment later — an account deleted from its editor takes its chip
         // with it — or nothing opened it (an import's question): the focus, if it is left on nothing, goes to the
         // import files button beside the chips)
-        if (overlay) [80, 900].forEach(ms => setTimeout(() => {
+        if (overlay && Date.now() - keyAt < 600) [250, 900].forEach(ms => setTimeout(() => {
           const at = document.activeElement;
           if (at && at !== document.body && at.isConnected && at.getClientRects().length) return;
           if (!byKey || document.querySelector('.modal-overlay.show')) return;
@@ -10385,6 +10386,8 @@ if (!IS_MAC) {
       set(btn, 'aria-haspopup', 'true');
       set(btn, 'aria-expanded', menu.classList.contains('show') ? 'true' : 'false');
     });
+    // (which account is on screen: its chip is a button that stays pressed)
+    document.querySelectorAll('.account-chip').forEach(chip => set(chip, 'aria-pressed', chip.classList.contains('active') ? 'true' : 'false'));
     document.querySelectorAll('.modal-overlay').forEach(overlay => {
       const box = overlay.firstElementChild;
       if (!box) return;
@@ -10405,7 +10408,7 @@ if (!IS_MAC) {
     const t = r.target;
     if (r.type === 'attributes') {
       // (a class set again as it was — the menus' are, on every action — is no change)
-      if (!(t.matches(OURS) || (t.parentElement && t.parentElement.matches('.instructions-steps-nav')))) return false;
+      if (!(t.matches(OURS + ', .account-chip') || (t.parentElement && t.parentElement.matches('.instructions-steps-nav')))) return false;
       const was = ` ${r.oldValue || ''} `, is = t.classList;
       return ['show', 'hidden', 'active'].some(name => was.includes(` ${name} `) !== is.contains(name));
     }
@@ -10414,7 +10417,7 @@ if (!IS_MAC) {
     if (t.closest && t.closest('.instructions-steps-nav, .modal-overlay')) return true;
     for (const n of r.addedNodes) {
       if (n.nodeType !== 1 || n.classList.contains('user-row') || n.classList.contains('row-exit-spacer')) continue;
-      if (n.matches(OURS + ', input, textarea') || n.querySelector(OURS + ', input[placeholder], textarea[placeholder]')) return true;
+      if (n.matches(OURS + ', .account-chip, input, textarea') || n.querySelector(OURS + ', .account-chip, input[placeholder], textarea[placeholder]')) return true;
     }
     return false;
   };
