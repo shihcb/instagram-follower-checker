@@ -8568,6 +8568,14 @@ function initAuth() {
           if (!currentUser) await handleAuthChange(event, stored);
           return;
         }
+        // (a log-out that came from somewhere else — another tab, a sign-in
+        // that ran out: the app was still on screen and the logged-out page
+        // just faded in over it. It leaves first, as it does when "log out"
+        // is pressed here.)
+        if (!isInitialAuthCheck && document.documentElement.classList.contains('is-logged-in') && !document.body.classList.contains('logout-leaving')) {
+          playAppExit();
+          await new Promise(done => setTimeout(done, reducedMotion() ? 0 : APP_EXIT_MS));
+        }
         userRequestedLogout = false;
         currentUser = null;
         cloudReady = false;
