@@ -2145,8 +2145,10 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       if (item) {
         e.stopPropagation();
         const pick = item.closest('.compare-pick');
+        // (closed after the redraw: the pickers are taken out of the page and put back by it, which ended the menu's
+        // closing at once — it vanished in one frame where every other menu eases shut)
+        if (pick.dataset.v !== item.dataset.v) { pick.dataset.v = item.dataset.v; renderView(); void altView.offsetWidth; }
         closeCompareMenus();
-        if (pick.dataset.v !== item.dataset.v) { pick.dataset.v = item.dataset.v; renderView(); }
         return;
       }
       const box = e.target.closest('.insights-stat');
