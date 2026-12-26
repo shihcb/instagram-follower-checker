@@ -960,21 +960,65 @@ function spacedText(el) {
   while (walk.nextNode()) parts.push(walk.currentNode.nodeValue);
   return parts.join(' ');
 }
+// The months' names in the other languages Instagram writes an export in
+// (Russian, Polish, Arabic, Hindi, Indonesian …: every date of such an
+// export was lost, and "oldest first" did nothing), asked of the browser
+// once. A name two languages give to different months ("listopad": October
+// in Croatian, November in Czech) is left out — no date rather than a wrong one.
+let exportMonthsMore = null;
+function moreExportMonths() {
+  if (exportMonthsMore) return exportMonthsMore;
+  const found = new Map(); // name -> month, or -1 when languages disagree
+  const note = (raw, m) => {
+    const key = String(raw || '').toLowerCase().replace(/[.\u0964\u0970]+$/, '').trim();
+    if (key.length < 3 || /\d/.test(key) || /\s/.test(key)) return;
+    if (EXPORT_MONTHS[key] !== undefined) return;
+    found.set(key, found.has(key) && found.get(key) !== m ? -1 : m);
+  };
+  try {
+    ['ru', 'uk', 'pl', 'id', 'ms', 'ar', 'hi', 'bn', 'fa', 'he', 'el', 'sv', 'da', 'nb', 'fi', 'cs', 'sk', 'hu', 'ro', 'bg', 'hr', 'sr', 'sl', 'ca', 'tl', 'th', 'ur', 'ta', 'te', 'mr', 'gu', 'pa', 'kn', 'ml', 'en', 'es', 'fr', 'de', 'pt', 'it', 'nl', 'tr'].forEach(loc => {
+      for (let m = 0; m < 12; m++) {
+        const day = new Date(Date.UTC(2021, m, 15));
+        ['short', 'long'].forEach(width => {
+          note(new Intl.DateTimeFormat(loc, { month: width, timeZone: 'UTC' }).format(day), m);
+          const part = new Intl.DateTimeFormat(loc, { day: 'numeric', month: width, year: 'numeric', timeZone: 'UTC' }).formatToParts(day).find(p => p.type === 'month');
+          if (part) note(part.value, m);
+        });
+      }
+    });
+  } catch (e) {}
+  exportMonthsMore = {};
+  found.forEach((m, key) => { if (m >= 0) exportMonthsMore[key] = m; });
+  return exportMonthsMore;
+}
 function findExportDate(text) {
   if (!text) return null;
-  const month = (word) => EXPORT_MONTHS[word.toLowerCase().replace(/\.$/, '')];
+  // (Arabic, Persian, Hindi and Bengali digits as 0–9)
+  text = String(text).replace(/[\u0660-\u0669\u06F0-\u06F9\u0966-\u096F\u09E6-\u09EF]/g, ch => { const c = ch.charCodeAt(0); return String(c - (c >= 0x09E6 ? 0x09E6 : c >= 0x0966 ? 0x0966 : c >= 0x06F0 ? 0x06F0 : 0x0660)); });
+  const month = (word) => {
+    const key = word.toLowerCase().replace(/[.\u0964\u0970]+$/, '');
+    const known = EXPORT_MONTHS[key];
+    return known !== undefined ? known : moreExportMonths()[key];
+  };
   const at = (y, m, d) => {
+    if (y > 2400 && y < 2700) y -= 543; // (a Thai export counts its years from the Buddha's)
     if (m === undefined || d < 1 || d > 31 || y < 2000 || y > 2100) return null;
     return new Date(y, m, d);
   };
-  const name = '([\\p{L}]{3,10}\\.?)';
+  const name = '([\\p{L}\\p{M}]{3,14}[.\\u0964\\u0970]?)';
   let match;
   const monthFirst = new RegExp(`(?<![\\p{L}])${name}\\s+(\\d{1,2}),?\\s+(\\d{4})`, 'gu');
   while ((match = monthFirst.exec(text))) { const d = at(+match[3], month(match[1]), +match[2]); if (d) return d; }
   const dayFirst = new RegExp(`(?<!\\d)(\\d{1,2})\\.?\\s+(?:de\\s+)?${name}\\s+(?:de\\s+)?(\\d{4})`, 'gu');
   while ((match = dayFirst.exec(text))) { const d = at(+match[3], month(match[2]), +match[1]); if (d) return d; }
   const iso = /(?:^|\D)(\d{4})-(\d{2})-(\d{2})(?!\d)/.exec(text);
-  return iso ? at(+iso[1], +iso[2] - 1, +iso[3]) : null;
+  if (iso) return at(+iso[1], +iso[2] - 1, +iso[3]);
+  // The year first, as Japanese, Chinese and Korean exports write it
+  // ("2023年2月1日", "2023. 2. 1.", "2023/02/01"): never ambiguous. A date
+  // of figures alone with its year last ("01.02.2023") is — day or month
+  // first can't be told — and stays undated.
+  const ymd = /(?:^|\D)(\d{4})\s*[\u5E74\uB144./]\s*(\d{1,2})\s*[\u6708\uC6D4./]\s*(\d{1,2})(?!\d)/.exec(text);
+  return ymd && +ymd[2] >= 1 && +ymd[2] <= 12 ? at(+ymd[1], +ymd[2] - 1, +ymd[3]) : null;
 }
 
 /**
