@@ -1921,7 +1921,13 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     // On desktop the bar floats over lists 1 and 2, which blur out behind
     // it while selecting (on phones they're further down: it stays at the
     // bottom of the screen).
+    // (its very first time: put where it belongs with no motion — placed
+    // as it was made, it eased in from the bottom bar's start, 16px at
+    // 96%, and left by the pop-up's, 14px at 95%)
+    const fresh = !selectBar._placed;
+    if (fresh) selectBar.style.transition = 'none';
     placeSelectBar();
+    if (fresh) { void selectBar.offsetWidth; selectBar.style.transition = ''; selectBar._placed = true; }
     document.body.classList.toggle('select-active', on);
     // Commit its hidden starting state first — on the very first use the bar
     // was created and shown in the same frame, so it just appeared.
