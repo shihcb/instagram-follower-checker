@@ -8087,6 +8087,13 @@ body:not(.auth-logged-out):has(#auth-dropdown.show) .row-select-bar {
   transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* …and on the logged-out page while the preview is out of view
+   (tuckSelectBar in features.js) */
+.row-select-bar.aside {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 /* The toast in two bars (the dashboard's, Oct 28, 2026: "make the undo button appear in a separate bar next to the
    warning bar so it has a gap divider in between"): its words in a bar of their own and, when it has one, its button —
    "undo" as the undo arrow — in another beside it, 8px apart; each the bottom bars' look */

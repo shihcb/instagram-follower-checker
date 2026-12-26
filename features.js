@@ -1930,6 +1930,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     if (on) updateSelectCount();
     void selectBar.offsetWidth;
     selectBar.classList.toggle('show', on);
+    tuckSelectBar();
     refreshToolbar();
   }
   function placeSelectBar() {
@@ -1944,10 +1945,33 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     selectBar.style.left = `${(left + right) / 2}px`;
     selectBar.style.top = `${(top + bottom) / 2}px`;
   }
-  window.addEventListener('resize', () => { if (selectMode) placeSelectBar(); });
+  window.addEventListener('resize', () => { if (selectMode) { placeSelectBar(); tuckSelectBar(); } });
   // (and as the page scrolls under it — the logged-out page's preview
   // scrolls inside its own panel: the bar stays over lists 1 and 2)
-  document.addEventListener('scroll', () => { if (selectMode && selectBar && selectBar.classList.contains('over-lists')) placeSelectBar(); }, { capture: true, passive: true });
+  // On the logged-out page the bar steps aside while the preview's list 3
+  // is out of view (at the foot of a phone's screen it sat over the
+  // headline and the log-in card); the picks are kept, and it's back with
+  // the preview. Once a frame at most.
+  const tuckSelectBar = () => {
+    if (!selectBar) return;
+    const card = document.getElementById('card-unfollowers');
+    let away = false;
+    if (selectMode && card && document.body.classList.contains('auth-logged-out')) {
+      const r = card.getBoundingClientRect();
+      away = r.bottom < 120 || r.top > window.innerHeight - 80;
+    }
+    selectBar.classList.toggle('aside', away);
+  };
+  let barFrame = 0;
+  document.addEventListener('scroll', () => {
+    if (!selectMode || !selectBar || barFrame) return;
+    barFrame = requestAnimationFrame(() => {
+      barFrame = 0;
+      if (!selectMode || !selectBar) return;
+      if (selectBar.classList.contains('over-lists')) placeSelectBar();
+      tuckSelectBar();
+    });
+  }, { capture: true, passive: true });
   // (and as lists 1 and 2 change size: widened past 1024px, it was placed
   // while they were still coming in, 2px wide, and left half off the screen)
   if (window.ResizeObserver) {
@@ -1960,7 +1984,8 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   // Escape closed settings or a menu and ended select too — the picks lost)
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !selectMode) return;
-    if (document.querySelector('.modal-overlay:not(.hidden), #auth-dropdown.show, .dropdown-menu.show, .love-overlay.show')) return;
+    // (logged out, that panel is the page itself — Escape never ended the preview's select)
+    if (document.querySelector('.modal-overlay:not(.hidden), body:not(.auth-logged-out) #auth-dropdown.show, .dropdown-menu.show, .love-overlay.show')) return;
     setSelectMode(false);
   }, true);
   // List 3 re-renders (a search, a row leaving, switching accounts) rebuilt
