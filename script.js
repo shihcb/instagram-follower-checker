@@ -10506,6 +10506,14 @@ if (!IS_MAC) {
       const words = (el.getAttribute('placeholder') || '').trim();
       if (words) el.setAttribute('aria-label', words);
     });
+    // (a switch is named by the words on its row: "auto-open next profile"
+    // was read as a bare "checkbox")
+    document.querySelectorAll('.setting-item-row .switch input[type="checkbox"]').forEach(el => {
+      if (el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')) return;
+      const label = el.closest('.setting-item-row').querySelector('.setting-label');
+      if (label && label.id) el.setAttribute('aria-labelledby', label.id);
+      else if (label && label.textContent.trim()) el.setAttribute('aria-label', label.textContent.trim());
+    });
     document.querySelectorAll('.instructions-steps-nav').forEach(bar => {
       const tabs = bar.querySelectorAll(':scope > button');
       if (!tabs.length) return;
