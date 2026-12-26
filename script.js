@@ -3636,7 +3636,9 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
     for (const item of extraFiles) {
       const text = await readFileText(item.file);
       const parsed = parseInput(text) || [];
-      if (!parsed.length && (!text.trim() || /instagram\.com\/|string_list_data/.test(text))) { unreadableKinds.add(item.kind); continue; }
+      // (profile links only: the page's own "help.instagram.com" footer made an HTML list with no one left in it
+      // "unreadable", and whoever was unblocked or unrestricted stayed listed)
+      if (!parsed.length && (!text.trim() || /\/\/(?:www\.)?instagram\.com\/|string_list_data/.test(text))) { unreadableKinds.add(item.kind); continue; }
       found[item.kind] = (found[item.kind] || []).concat(parsed);
     }
     const lists = readExtraLists(state.selectedAccountUsername);
