@@ -8378,6 +8378,13 @@ function initAuth() {
     const firstCheck = isInitialAuthCheck;
     try {
       const isSameUser = session && currentUser && session.user.id === currentUser.id;
+      // (who's in changed — logged out or in from another tab, a sign-in
+      // that ran out: a window left open stayed up over the new page with
+      // the last person's lists in it, the export window's counts, the
+      // account editor's name. Closed by their own ✕: a question is answered "cancel")
+      if ((session ? session.user.id : null) !== (currentUser ? currentUser.id : null) && !isInitialAuthCheck) {
+        document.querySelectorAll('.modal-overlay.show .modal-close-btn, .love-overlay.show #love-close-btn').forEach(x => { try { x.click(); } catch (e) {} });
+      }
       // (another person in with no log-out first — another tab, a reset
       // link: the last one's account, lists and undo steps went on, and
       // undo wrote their account into this one's cloud)
