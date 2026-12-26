@@ -2404,6 +2404,12 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       }
       altView.scrollTop = 0;
       incoming = [target];
+      // (the box itself still arriving from the results — a second tab
+      // tapped within the push: it carries on in from where it's drawn.
+      // Its slide was stopped with the rest and never begun again, so the
+      // box leapt the rest of the way, at full strength, in one frame)
+      const boxAt = at.get(altView);
+      if (boxAt && (Math.abs(boxAt.x) > 0.5 || boxAt.o < 0.99)) incoming.push(altView);
       leaving.push(...others);
       listEls().filter(el => el.classList.contains('view-leaving')).forEach(el => leaving.push(el));
     }
