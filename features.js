@@ -1023,12 +1023,19 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     const who = key === '_global_' ? 'lists' : key;
     if (entry.files) {
       let blob = null, failed = !canCloud();
+      // (whose download this is: logged out — or someone else in — before
+      // it came down, its file was still saved to the device, and its
+      // failure said so in a window over the logged-out page)
+      const whose = currentUser && currentUser.id;
+      const gone = () => (currentUser && currentUser.id) !== whose || document.body.classList.contains('logout-leaving');
       try { blob = canCloud() ? await cloudGet(key, entry) : null; } catch (err) {
+        if (gone()) return false;
         console.error('[features] downloading import files failed:', err);
         // (only a file that isn't there is "not in the cloud yet": offline or
         // logged out it is, and it said to open the app on another device)
         failed = !(/not.?found/i.test(String(err && err.message)) || String(err && err.statusCode) === '404' || (err && err.status) === 404);
       }
+      if (gone()) return false;
       if (blob) {
         return saveFile(`instagram-by-s-${who}-import-${entry.n}-${fileDate(entry.date)}.zip`, blob);
       }

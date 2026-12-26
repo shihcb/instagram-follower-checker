@@ -8576,6 +8576,9 @@ function initAuth() {
           playAppExit();
           await new Promise(done => setTimeout(done, reducedMotion() ? 0 : APP_EXIT_MS));
         }
+        // (a window raised while the app was leaving — an answer that came
+        // in just then — goes too: it stood over the logged-out page)
+        if (!isInitialAuthCheck) document.querySelectorAll('.modal-overlay.show .modal-close-btn').forEach(x => { try { x.click(); } catch (e) {} });
         userRequestedLogout = false;
         currentUser = null;
         cloudReady = false;
