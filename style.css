@@ -832,6 +832,13 @@ button:disabled *,
   cursor: not-allowed;
 }
 
+/* (every field's hint in the muted text colour, as the lists' boxes: the
+   search boxes and the windows' fields were left on the browser's own
+   grey — #757575 in both themes, too dim on the dark page, 4.0 to 1) */
+input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
 .card-body textarea::placeholder {
   color: var(--text-muted);
   font-family: inherit;
