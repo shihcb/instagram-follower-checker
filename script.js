@@ -10337,7 +10337,18 @@ if (!IS_MAC) {
       } else if (closed) {
         const from = openers.get(el);
         openers.delete(el);
-        if (!byKey || !from || !from.isConnected || !from.getClientRects().length) return;
+        if (!byKey) return;
+        // (what opened a window is gone, or goes a moment later — an account deleted from its editor takes its chip
+        // with it — or nothing opened it (an import's question): the focus, if it is left on nothing, goes to the
+        // import files button beside the chips)
+        if (overlay) [80, 900].forEach(ms => setTimeout(() => {
+          const at = document.activeElement;
+          if (at && at !== document.body && at.isConnected && at.getClientRects().length) return;
+          if (!byKey || document.querySelector('.modal-overlay.show')) return;
+          const next = document.getElementById('btn-add-account');
+          if (next && next.getClientRects().length) { try { next.focus({ preventScroll: true }); } catch (e) { /* nothing to focus */ } }
+        }, ms));
+        if (!from || !from.isConnected || !from.getClientRects().length) return;
         // (the focus already somewhere else on the page: it stays there)
         const active = document.activeElement;
         if (active && active !== document.body && !el.contains(active)) return;
