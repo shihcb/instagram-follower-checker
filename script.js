@@ -8804,9 +8804,20 @@ function initAuth() {
     const dir = signup ? 1 : -1; // sign up is the right-hand tab
     const width = (card && card.clientWidth) || form.offsetWidth || 320;
     let ghost = null;
+    let turnFrom = null;
     if (card && typeof form.animate === 'function') {
+      // (tapped back within the push: the form coming back is the one whose
+      // copy is still on its way out — it turns round from where that copy
+      // is drawn. The copy was dropped where it was and the form set off
+      // again from the far side: it vanished mid-slide and came in afresh)
+      const old = card.querySelector(':scope > .auth-form-ghost');
+      if (old && old.getClientRects().length) {
+        const cs = getComputedStyle(old);
+        turnFrom = { x: new DOMMatrixReadOnly(cs.transform).m41 || 0, o: +cs.opacity };
+      }
       card.querySelectorAll(':scope > .auth-form-ghost').forEach(el => el.remove());
       const at = new DOMMatrixReadOnly(getComputedStyle(form).transform).m41 || 0;
+      const atO = +getComputedStyle(form).opacity; // (still dimmed if it was on its way in)
       form.getAnimations().forEach(an => an.cancel());
       if (getComputedStyle(card).position === 'static') card.style.position = 'relative';
       ghost = form.cloneNode(true);
@@ -8818,7 +8829,7 @@ function initAuth() {
       ghost.inert = true;
       Object.assign(ghost.style, { position: 'absolute', top: `${form.offsetTop}px`, left: `${form.offsetLeft}px`, width: `${form.offsetWidth}px`, margin: '0', pointerEvents: 'none' });
       card.appendChild(ghost);
-      ghost.animate([{ transform: `translateX(${at}px)`, opacity: 1 }, { transform: `translateX(${-dir * width}px)`, opacity: PUSH_DIM }],
+      ghost.animate([{ transform: `translateX(${at}px)`, opacity: atO }, { transform: `translateX(${-dir * width}px)`, opacity: PUSH_DIM }],
         { ...TAB_MOTION.in, fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
       setTimeout(() => ghost.remove(), TAB_MOTION.in.duration + 300);
     }
@@ -8836,7 +8847,8 @@ function initAuth() {
     }
     clearAuthAlerts({ instant: true });
     if (typeof form.animate === 'function') {
-      form.animate([{ transform: `translateX(${dir * width}px)`, opacity: PUSH_DIM }, { transform: 'translateX(0)', opacity: 1 }], TAB_MOTION.in);
+      const from = turnFrom || { x: dir * width, o: PUSH_DIM };
+      form.animate([{ transform: `translateX(${from.x}px)`, opacity: from.o }, { transform: 'translateX(0)', opacity: 1 }], TAB_MOTION.in);
     }
 
     // The card: clipped while the two slide across it, easing to the new
