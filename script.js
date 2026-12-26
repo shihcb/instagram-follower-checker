@@ -3080,20 +3080,24 @@ function ensureAccountSelected(username, { renderResults = true } = {}) {
 // HTML list with no one left in it "unreadable" — whoever was unblocked
 // stayed listed, and an account following no one couldn't be imported as
 // HTML), as an export's entries, as any filled list in JSON, or as dates in
-// a page. Nothing at all in the file is not a list.
+// a page; plain text that isn't a list of usernames is unread too. Nothing
+// at all in the file is not a list.
 function holdsUnreadPeople(text) {
   const t = String(text || '').replace(/^\uFEFF/, '').trim();
   if (!t) return true;
   if (/string_list_data|instagr\.am\/[\w.]/i.test(t)) return true;
-  if (/(?:^|[^\w.-])(?:(?!help\.|privacycenter\.|about\.)[\w-]+\.)*instagram\.com\/[\w.?%]/i.test(t)) return true;
+  // (a link to one of Instagram's own pages — log in, legal, download — is not a person)
+  const links = /(?:^|[^\w.-])(?:(?!help\.|privacycenter\.|about\.)[\w-]+\.)*instagram\.com\/(?:_u\/)?([\w.?%][\w.]*)/gi;
+  for (let m; (m = links.exec(t));) if (!NON_PROFILE_PATHS.has(m[1].toLowerCase())) return true;
   if (t[0] === '{' || t[0] === '[') {
     try {
       const filled = (v, depth) => depth < 6 && v && typeof v === 'object' && (Array.isArray(v) ? v.length > 0 : Object.values(v).some(x => filled(x, depth + 1)));
       return !!filled(JSON.parse(t), 0);
     } catch (e) { return true; } // (cut short)
   }
-  if (t.includes('<')) return !!findExportDate(t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' '));
-  return false;
+  // (the "requested from … to …" line of an export for a date range is the page's own date, not a person's)
+  if (/<\w/.test(t)) return !!findExportDate(t.replace(/<(script|style|time)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' '));
+  return true; // (plain text that says something, none of it a username: names with spaces, a table)
 }
 const EXTRA_LIST_KINDS = ['pending', 'closeFriends', 'blocked', 'restricted'];
 function extraListKind(nameLower) {
