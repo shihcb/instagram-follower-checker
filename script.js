@@ -3432,6 +3432,7 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
   // A .zip (what Instagram sends): its files are used as if the folder
   // inside it was picked.
   let knownUsername = username;
+  let zipNamed = null; // (the account in instagram's own name for its zip — see "which account is this?")
   let followersSince = null; // (a date-range export's followers: from when — below)
   let fromZip = false;
   let infoFile = null; // (kept with the saved import's files: its zip, uploaded again, knows its account)
@@ -3441,6 +3442,10 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
       await showSiteAlert('zip couldn’t be opened', 'unzip it first, then upload the folder or its files');
       return false;
     }
+    // (instagram names its zip "instagram-<account>-<date>-<code>.zip" — a
+    // second download "… (1).zip": google drive's sync reads the account
+    // there; by hand it was asked for with the one on screen filled in)
+    if (zips.length === 1) { const m = /^instagram-([a-z0-9._]+)-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:\s*\(\d+\))?\.zip$/i.exec(zips[0].name); if (m) zipNamed = accountNameFromFile(m[1]); }
     let inner = [];
     let nested = false;
     let broken = 0;
@@ -3554,7 +3559,7 @@ async function processImportFilesNow(files, isFolderUpload = false, { username =
       // (the name its chip shows: a renamed one suggested its old name)
       const onScreen = state.selectedAccountUsername && state.selectedAccountUsername.toLowerCase() !== DEMO_ID
         ? (state.instagramAccounts || []).find(acc => acc.originalUsername.toLowerCase() === state.selectedAccountUsername.toLowerCase()) : null;
-      let value = onScreen ? (onScreen.username || onScreen.originalUsername) : '';
+      let value = zipNamed || (onScreen ? (onScreen.username || onScreen.originalUsername) : ''); // (the zip's own name for it first: the one on screen may be another account)
       let note = 'the files don’t name their instagram account — enter its username';
       for (;;) {
         const answer = await showSiteConfirm("which account is this?", note, 'import', 'cancel', { value, placeholder: '@username' });
