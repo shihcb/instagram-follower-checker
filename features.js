@@ -2346,7 +2346,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     else if (right > viewNav.scrollLeft + viewNav.clientWidth) scrollInstructionsNav(viewNav, right - viewNav.clientWidth);
 
     if (view !== 'results' && selectMode) setSelectMode(false);
-    storageSet('list3_view', view); pushToCloud();
+    storageSet('list3_view', view); pushToCloud({ slow: true });
     currentView = view;
     const box = altView.parentNode;
     const w = boxWidth() + PANE_GAP; // (mid-push a gap between the two — the dashboard's)
@@ -3696,7 +3696,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     const dir = order.indexOf(id) > order.indexOf(mobileList) ? 1 : -1;
     mobileList = id;
     storageSet('mobile_list', id);
-    pushToCloud();
+    pushToCloud({ slow: true });
     selectSubTab(mobileNav, id);
     const cards = mobileCards();
     const target = document.getElementById(`card-${id}`);
@@ -3722,7 +3722,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     const order = tabs.map(t => t[0]);
     const dir = order.indexOf(id) > order.indexOf(subTab[view]) ? 1 : -1;
     subTab[view] = id;
-    if (view === 'stats') { storageSet('stats_sub', id); pushToCloud(); }
+    if (view === 'stats') { storageSet('stats_sub', id); pushToCloud({ slow: true }); }
     selectSubTab(nav, id);
     const all = [...live.querySelectorAll(':scope > .changes-pane')];
     const target = all.find(p => p.dataset.pane === id);
@@ -3849,7 +3849,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     const order = SUB_TABS.results.map(t => t[0]);
     const dir = order.indexOf(id) > order.indexOf(subTab.results) ? 1 : -1;
     subTab.results = id;
-    storageSet('results_sub', id); pushToCloud();
+    storageSet('results_sub', id); pushToCloud({ slow: true });
     if (selectMode) setSelectMode(false); // select is per tab
     selectSubTab(resultsSubnav.querySelector('.changes-nav'), id);
     const box = resultsSubnav.parentNode;
@@ -3871,7 +3871,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     if (!resultsSubnav || subTab.results === id) return;
     if (selectMode) setSelectMode(false); // (select is per tab, as when one's tapped: it stayed on over the wrong one)
     subTab.results = id;
-    storageSet('results_sub', id); pushToCloud();
+    storageSet('results_sub', id); pushToCloud({ slow: true });
     const box = resultsSubnav.parentNode;
     settleSub(box);
     resultsSubnav.querySelectorAll('[data-sub]').forEach(t => t.classList.toggle('active', t.dataset.sub === id));

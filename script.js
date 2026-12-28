@@ -9822,7 +9822,15 @@ let cloudReady = false;
 // unsent changes: an import then didn't wait, and the download wiped it)
 let cloudPulling = false;
 
-function pushToCloud() {
+// `slow`: for a change that only says where you are (which view, which tab,
+// which of the phone's lists) — every save sends the whole row, and each
+// tab tap sent it again (six taps around the views: six uploads, 584 KB
+// each for a big account). Those wait longer for the next one, so a walk
+// through the tabs is one save; a change to the data still goes at its own
+// pace, taking them with it, and hiding the app or logging out sends at once.
+const CLOUD_PUSH_SLOW_DELAY = 6000;
+let cloudPushDue = 0;
+function pushToCloud({ slow = false } = {}) {
   // (logged in offline, the cloud data not loaded yet: what's done meanwhile
   // is kept for when it is — see retryCloudLoadWhenOnline)
   // (a change all the same: a download on its way is dropped for it)
@@ -9832,8 +9840,13 @@ function pushToCloud() {
   cloudChangeGen++;
   return new Promise((resolve) => {
     cloudPushWaiters.push(resolve);
+    const now = Date.now();
+    // (a slow one never puts off a save already due sooner)
+    if (slow && cloudPushTimer !== null && cloudPushDue <= now + CLOUD_PUSH_SLOW_DELAY) return;
     clearTimeout(cloudPushTimer);
-    cloudPushTimer = setTimeout(flushCloudPush, CLOUD_PUSH_DELAY);
+    const delay = slow ? CLOUD_PUSH_SLOW_DELAY : CLOUD_PUSH_DELAY;
+    cloudPushDue = now + delay;
+    cloudPushTimer = setTimeout(flushCloudPush, delay);
   });
 }
 
