@@ -4137,7 +4137,7 @@ function renderAccountChips(animate = false, { force = false } = {}) {
           chipRenderHolds = Math.max(0, chipRenderHolds - 1);
           c.remove();
           if (chipRenderHolds > 0) return;
-          renderAccountChips(false, { force: true });
+          renderAccountChips(true, { force: true }); // (one added in the same refresh fades in)
           setTimeout(() => { elements.accountChipsList.style.minHeight = ''; }, 500);
         }, CHIP_EXIT_MS);
       });
@@ -9729,10 +9729,13 @@ async function pullFromCloudNow(uploadLocalFirst, stillWanted) {
         // rows vanishing and appearing with no motion.
         const live = !!shownBeforePull && shownBeforePull.toLowerCase() === state.selectedAccountUsername.toLowerCase()
           && !!(elements.listUnfollowers && elements.listUnfollowers.querySelector('.user-row'));
-        loadAccountData(state.selectedAccountUsername, false, false, { renderResults: !live });
+        // (the account on screen deleted elsewhere, another one picked: its
+        // list comes in as it does for a tap on that chip, not in one frame)
+        const moved = !!shownBeforePull && !live && shownBeforePull.toLowerCase() !== state.selectedAccountUsername.toLowerCase();
+        loadAccountData(state.selectedAccountUsername, false, moved, { renderResults: !live });
         if (live) calculateUnfollowers({ animate: true });
       } else {
-        loadAccountData(null);
+        loadAccountData(null, false, !!shownBeforePull); // (the last account deleted elsewhere: its rows slide out)
       }
     } else {
       const initialStarred = JSON.parse(storageGet('starred_users') || '[]');
