@@ -88,6 +88,7 @@
     safe(keepSelection, 'selection');
     safe(refreshToolbar, 'toolbar');
     safe(refreshView, 'view');
+    safe(refreshExportCounts, 'export counts');
     safe(() => renderExtras(true), 'extra lists'); // an account picked: its lists
     centerSoon();
     return result;
@@ -4238,6 +4239,21 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     ctx.font = `500 24px ${body}`;
     ctx.fillText(document.title || 'Instagram by S', W / 2, H - P + 10);
     return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  }
+
+  // The export window left open while the lists change under it (another
+  // device starred someone, an import landed): its counts follow — it said
+  // "list 3 · 6" and wrote a file of 5. An option left with no one is unticked.
+  function refreshExportCounts() {
+    let ov = null;
+    try { ov = exportOverlay; } catch (e) { return; } // (not made yet)
+    if (!ov || !ov.classList.contains('show')) return;
+    ov.querySelectorAll('.export-option[data-kind]').forEach(o => {
+      const c = o.querySelector('.export-count');
+      const n = listFor(o.dataset.kind).length;
+      const was = readNum(c.textContent) || 0;
+      if (was !== n) countTo(c, was, n);
+    });
   }
 
   function updateExportButton() {

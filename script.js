@@ -4117,6 +4117,9 @@ function renderAccountChips(animate = false, { force = false } = {}) {
   if (chipRenderHolds > 0 && !force) return; // a chip is animating out (deleteAccountFromModal)
 
   normalizeInstagramAccounts();
+  // The editor open on an account that has gone (deleted on another device):
+  // it closes — it stayed up over nothing, its save and delete doing nothing.
+  if (state.editingAccountKey && editingAccountNow() === null && elements.accountModalOverlay && elements.accountModalOverlay.classList.contains('show')) closeAccountModal();
 
   const accounts = state.instagramAccounts || [];
   const accountMgmtRow = document.getElementById('account-mgmt-row');
