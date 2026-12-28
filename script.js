@@ -7932,7 +7932,8 @@ function updateInstructionsStepUI() {
     // (nor while list 3 isn't what's on screen — a view, another tab, a
     // window over it: its next row was unfollowed and its profile opened
     // unseen — kept armed for after, as above)
-    const away = !!document.querySelector('.modal-overlay.show') || !elements.listUnfollowers || !elements.listUnfollowers.getClientRects().length;
+    // (the settings panel and an open menu too: on a phone they lie over the list)
+    const away = !!document.querySelector('.modal-overlay.show, #auth-dropdown.show, .dropdown-menu.show') || !elements.listUnfollowers || !elements.listUnfollowers.getClientRects().length;
     if (autoOpenToggle && autoOpenToggle.checked && state.pendingAutoOpen && !selecting && !away) {
       if (Date.now() - lastAutoOpenReturn < 1500) return;
       lastAutoOpenReturn = Date.now();
