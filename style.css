@@ -5546,6 +5546,13 @@ body.select-active #card-followers {
   width: 100% !important;
   min-width: 160px;
 }
+/* (the second picker's hangs from its right edge: on a 320px phone its
+   button is narrower than the menu's 160px, and the menu ran 15px off the
+   screen) */
+.compare-pick:last-child .compare-menu.dropdown-menu {
+  left: auto !important;
+  right: 0 !important;
+}
 .insights-buttons {
   display: flex;
   flex-wrap: wrap;
