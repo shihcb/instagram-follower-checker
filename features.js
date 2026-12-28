@@ -4301,6 +4301,11 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
         e.stopPropagation();
         flushListInputs(); // (what was just typed in the box goes in too)
         if (!listFor(kind).length) return;
+        // (once per press: a double-click saved the file twice, and on a
+        // phone the second tap's share sheet was refused — the first still
+        // open — so the file was downloaded as well)
+        if (Date.now() - (btn._exportedAt || 0) < 1000) return;
+        btn._exportedAt = Date.now();
         exportCsv([kind]);
       });
     });
