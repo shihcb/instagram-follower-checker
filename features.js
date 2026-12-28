@@ -1315,7 +1315,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     try {
       const res = await fetch(`${DRIVE_API}${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${driveToken.value}` }, signal: stop.signal });
       if (res.status === 401) { driveToken = null; throw new Error('the google sign-in ran out, sync again'); }
-      if (!res.ok) throw new Error(`google drive said ${res.status}`);
+      if (!res.ok) throw Object.assign(new Error(`google drive said ${res.status}`), { status: res.status });
       return await (asBlob ? res.blob() : res.json());
     } finally { clearTimeout(timer); }
   }
@@ -1391,6 +1391,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     const stillHere = () => { if (sync.cancelled || !currentUser || currentUser.id !== uid) throw Object.assign(new Error('stopped'), { cancelled: true }); };
     refreshDrive();
     let imported = 0;
+    let unread = 0; // (exports google wouldn't hand over this time)
     let shown;
     try {
       await signIn;
@@ -1435,7 +1436,18 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       for (let i = 0; i < fresh.length; i++) {
         const exp = fresh[i];
         bar.stage(`importing ${fmtNum(i + 1)} of ${fmtNum(fresh.length)}`, 0.15 + 0.75 * (i / fresh.length));
-        const files = await driveExportFiles(exp);
+        // One export google won't hand over (a file in it removed or
+        // unreadable — it answers 404, 403, 500): skipped, said at the end
+        // and looked at again next time. It stopped the whole sync there,
+        // every time — oldest first, so no newer export ever came in.
+        // (a sign-in run out, a stall or no connection still stops it all)
+        let files;
+        try { files = await driveExportFiles(exp); } catch (e) {
+          if (e.cancelled || !driveToken || !e.status || e.status === 401 || e.status === 429) throw e;
+          console.error('[features] a google drive export couldn’t be read:', exp.name, e);
+          unread++;
+          continue;
+        }
         stillHere();
         // Instagram makes an export's folder first and puts its files in one
         // by one: one with only following.json so far was brought in alone —
@@ -1503,6 +1515,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
         // (what it did, on the button for a few seconds — the dashboard's
         // "3 pages updated"; the changes, when there are some, with "view")
         said = imported ? `${plural(imported, 'export')} imported` : 'no new exports';
+        if (unread) { said = imported ? `${said}, ${fmtNum(unread)} couldn’t be read` : `${plural(unread, 'export')} couldn’t be read`; failed = !imported; }
         if (imported && changes) showToast(`${plural(changes, 'change')} since your last import`, 'view', () => openChanges(diff, onScreen ? onScreen.toLowerCase() : '_global_'));
       }
     } catch (err) {
