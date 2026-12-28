@@ -9007,9 +9007,16 @@ function initAuth() {
         }
         // (only once the app is in: on a slow connection the cloud data is
         // still loading, and taking the log-in page away left a blank page)
+        // (and only if it's still the log-in page: once that has been taken
+        // away, the same panel showing again is the settings the user just
+        // opened — tapped within a second of logging in, it shut by itself)
+        let takenAway = false;
+        const watch = typeof MutationObserver === 'function' ? new MutationObserver(() => { if (!elements.authDropdown.classList.contains('show')) takenAway = true; }) : null;
+        if (watch) watch.observe(elements.authDropdown, { attributes: true, attributeFilter: ['class'] });
         setTimeout(() => {
+          if (watch) watch.disconnect();
           if (!document.documentElement.classList.contains('is-logged-in')) return;
-          elements.authDropdown.classList.remove('show');
+          if (!takenAway) elements.authDropdown.classList.remove('show');
           clearAuthAlerts();
         }, 1200);
       }
