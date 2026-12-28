@@ -9586,6 +9586,7 @@ async function pullFromCloudNow(uploadLocalFirst, stillWanted) {
     if (stillWanted && !stillWanted()) return false;
   }
 
+  const shownBeforePull = cloudReady ? (state.selectedAccountUsername || null) : null; // (a refresh, not the first load)
   isSyncingFromCloud = true;
   try {
     const { data, error } = await supabaseClient
@@ -9697,7 +9698,14 @@ async function pullFromCloudNow(uploadLocalFirst, stillWanted) {
         state.selectedAccountUsername = null;
       }
       if (state.selectedAccountUsername) {
-        loadAccountData(state.selectedAccountUsername);
+        // A refresh of the account on screen (another device starred,
+        // unfollowed, imported): list 3's rows slide to the new list, as
+        // they do for the same change made here — it was redrawn whole,
+        // rows vanishing and appearing with no motion.
+        const live = !!shownBeforePull && shownBeforePull.toLowerCase() === state.selectedAccountUsername.toLowerCase()
+          && !!(elements.listUnfollowers && elements.listUnfollowers.querySelector('.user-row'));
+        loadAccountData(state.selectedAccountUsername, false, false, { renderResults: !live });
+        if (live) calculateUnfollowers({ animate: true });
       } else {
         loadAccountData(null);
       }
