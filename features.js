@@ -2346,7 +2346,9 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     else if (right > viewNav.scrollLeft + viewNav.clientWidth) scrollInstructionsNav(viewNav, right - viewNav.clientWidth);
 
     if (view !== 'results' && selectMode) setSelectMode(false);
-    storageSet('list3_view', view); pushToCloud({ slow: true });
+    // (a view that came from another device is already the saved one: not
+    // sent back — every device following it uploaded the whole row again)
+    if (storageGet('list3_view') !== view) { storageSet('list3_view', view); pushToCloud({ slow: true }); }
     currentView = view;
     const box = altView.parentNode;
     const w = boxWidth() + PANE_GAP; // (mid-push a gap between the two — the dashboard's)
@@ -3695,8 +3697,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     const order = MOBILE_LISTS.map(t => t[0]);
     const dir = order.indexOf(id) > order.indexOf(mobileList) ? 1 : -1;
     mobileList = id;
-    storageSet('mobile_list', id);
-    pushToCloud({ slow: true });
+    if (storageGet('mobile_list') !== id) { storageSet('mobile_list', id); pushToCloud({ slow: true }); } // (as the view: one from another device isn't sent back)
     selectSubTab(mobileNav, id);
     const cards = mobileCards();
     const target = document.getElementById(`card-${id}`);
