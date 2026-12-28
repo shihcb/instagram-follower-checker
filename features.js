@@ -940,7 +940,25 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   }
   function refreshSavedImports() {
     // (the window open: drawn again — a merge renumbered what it showed)
-    if (savedOverlay && savedOverlay.classList.contains('show') && !savedOverlay.querySelector('.at-work')) safe(renderSavedImports, 'saved imports');
+    if (savedOverlay && savedOverlay.classList.contains('show') && !savedOverlay.querySelector('.at-work')) {
+      // (an import made on another device while the window is open: its row
+      // slides in, the ones under it moving down — it was cut in, the
+      // window a row taller in one frame)
+      const had = new Set([...savedOverlay.querySelectorAll('.saved-import')].map(r => r.dataset.rowKey));
+      const panes = savedOverlay.querySelector('.saved-imports-panes');
+      const heightBefore = panes ? panes.getBoundingClientRect().height : 0;
+      safe(renderSavedImports, 'saved imports');
+      if (had.size) safe(() => {
+        const rows = [...savedOverlay.querySelectorAll('.saved-pane.active .saved-import')];
+        const pitch = (rows.length > 1 ? rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top : 0) || (rows[0] ? rows[0].offsetHeight : 0);
+        let above = 0;
+        rows.forEach(r => {
+          if (!had.has(r.dataset.rowKey)) { above++; slideRowIn(r, pitch, ROW_MOTION_MS); }
+          else if (above) addRowShift(r, -pitch * above, ROW_MOTION_MS);
+        });
+        if (above && panes && heightBefore) easeBoxHeight(panes, heightBefore);
+      }, 'saved imports row');
+    }
     const box = document.getElementById('saved-imports-box');
     if (!box) return;
     const key = accKey();
