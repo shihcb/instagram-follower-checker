@@ -874,6 +874,7 @@ input::placeholder {
   font-size: var(--fs-sm);
   color: var(--text-muted);
   user-select: none;
+  -webkit-user-select: none; /* (safari reads only this one) */
 }
 
 /* -------------------------------------------------------------
@@ -4575,6 +4576,7 @@ body:not(.auth-logged-out) #theme-toggle {
   align-items: center;
   gap: 8px;
   user-select: none;
+  -webkit-user-select: none; /* (safari reads only this one) */
   margin-left: 4px;
   white-space: nowrap;
   flex-shrink: 0;
@@ -5192,6 +5194,7 @@ body.select-active #card-followers {
   opacity: 0.55;
   pointer-events: none;
   user-select: none;
+  -webkit-user-select: none; /* (safari reads only this one) */
 }
 /* The count and the buttons: one height (the count is a text span and
    took the page's taller line height, so it stood 3px taller). */
