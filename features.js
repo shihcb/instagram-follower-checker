@@ -4494,13 +4494,22 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       const sort = storageGet('list3_sort') || 'default';
       if (sort !== sortMode) {
         sortMode = sort;
-        calculateUnfollowers();
-        // (your saved sort, come with the app opening: shown as it is — it
-        // slid from "sort" to it every time the app opened)
         const btn = document.querySelector('.toolbar-pill[data-act="sort"]');
-        const text = btn && btn.querySelector('.sort-current');
-        if (text) { text.textContent = SORT_LABELS[sortMode]; btn.querySelector('.sort-window').style.width = ''; }
-        if (btn) btn.classList.toggle('on', sortMode !== 'default');
+        const bar = btn && btn.closest('.settling');
+        if (btn && !bar && cloudReady && !pageLoading) {
+          // Changed on another device while the app is up: the rows slide
+          // to the new order and the label slides, as for a tap here (the
+          // list was redrawn whole, the label swapped in one frame).
+          calculateUnfollowers({ animate: true });
+          requestAnimationFrame(() => slideSortLabel(btn));
+        } else {
+          calculateUnfollowers();
+          // (your saved sort, come with the app opening: shown as it is — it
+          // slid from "sort" to it every time the app opened)
+          const text = btn && btn.querySelector('.sort-current');
+          if (text) { text.textContent = SORT_LABELS[sortMode]; btn.querySelector('.sort-window').style.width = ''; }
+          if (btn) btn.classList.toggle('on', sortMode !== 'default');
+        }
       }
       // (no saved view — logged out, say: back to the results, not the last person's tab)
       if (!storageGet('list3_view') && currentView !== 'results') safe(() => showView('results'), 'view');
