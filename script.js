@@ -334,7 +334,9 @@ function initTheme() {
     const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
     storageSet('theme', newTheme);
     storageSet('theme_at', String(Date.now()));
-    pushToCloud(); // the setting lives in the cloud
+    // (the setting lives in the cloud — in a moment: this device keeps it too,
+    // so a switch and back needn't upload the whole row twice)
+    pushToCloud({ slow: true });
     setTheme(newTheme);
   };
 
