@@ -1515,7 +1515,8 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
         // (what it did, on the button for a few seconds — the dashboard's
         // "3 pages updated"; the changes, when there are some, with "view")
         said = imported ? `${plural(imported, 'export')} imported` : 'no new exports';
-        if (unread) { said = imported ? `${said}, ${fmtNum(unread)} couldn’t be read` : `${plural(unread, 'export')} couldn’t be read`; failed = !imported; }
+        // (short: "2 exports imported, 1 couldn’t be read" was wider than the button on a phone)
+        if (unread) { said = imported ? `${fmtNum(imported)} imported, ${fmtNum(unread)} couldn’t be read` : `${plural(unread, 'export')} couldn’t be read`; failed = !imported; }
         if (imported && changes) showToast(`${plural(changes, 'change')} since your last import`, 'view', () => openChanges(diff, onScreen ? onScreen.toLowerCase() : '_global_'));
       }
     } catch (err) {
