@@ -9847,14 +9847,21 @@ function hasPendingCloudPush() {
 let cloudChangeGen = 0;
 let cloudPushChain = Promise.resolve(true);
 let cloudPushBegan = 0; // (when the save now on its way set off — one long on its way is one in trouble: see beforeunload)
+let cloudPushQueued = 0; // (saves asked for and not yet finished — one may not have set off yet)
 function queueCloudPush() {
-  const run = async () => { cloudPushBegan = Date.now(); try { return await pushToCloudNow(); } finally { cloudPushBegan = 0; } };
+  const run = async () => { cloudPushBegan = Date.now(); try { return await pushToCloudNow(); } finally { cloudPushBegan = 0; cloudPushQueued--; } };
+  cloudPushQueued++;
   cloudPushChain = cloudPushChain.then(run, run);
   return cloudPushChain;
 }
 
 async function flushCloudPush() {
   if (cloudPushTimer === null) {
+    // A save already on its way with nothing newer waiting: waited for, not
+    // sent again — hiding the app flushes twice (visibilitychange, then
+    // pagehide) and the whole row went up twice, 580 KB each for a big
+    // account. Only if that one fails is another tried, as before.
+    if (cloudPushQueued > 0) { let sent = false; try { sent = await cloudPushChain; } catch (e) {} if (sent) return; }
     // Nothing batched, but an upload that failed is waiting to be tried
     // again (every 15s and longer): sent now — logging out or closing the
     // app meanwhile lost those changes.
