@@ -1040,9 +1040,13 @@ function findExportDate(text) {
   };
   const name = '([\\p{L}\\p{M}]{3,14}[.\\u0964\\u0970]?)';
   let match;
-  const monthFirst = new RegExp(`(?<![\\p{L}])${name}\\s+(\\d{1,2}),?\\s+(\\d{4})`, 'gu');
+  // ("not right after …": a look-behind where the browser has them — Safari
+  // before 16.4 has none and threw here, so no dated export could be read —
+  // and otherwise the start of the text or one character that isn't)
+  const notAfter = (set, rest) => { try { return new RegExp(`(?<![${set}])${rest}`, 'gu'); } catch (e) { return new RegExp(`(?:^|[^${set}])${rest}`, 'gu'); } };
+  const monthFirst = notAfter('\\p{L}', `${name}\\s+(\\d{1,2}),?\\s+(\\d{4})`);
   while ((match = monthFirst.exec(text))) { const d = at(+match[3], month(match[1]), +match[2]); if (d) return d; }
-  const dayFirst = new RegExp(`(?<!\\d)(\\d{1,2})\\.?\\s+(?:de\\s+)?${name}\\s+(?:de\\s+)?(\\d{4})`, 'gu');
+  const dayFirst = notAfter('\\d', `(\\d{1,2})\\.?\\s+(?:de\\s+)?${name}\\s+(?:de\\s+)?(\\d{4})`);
   while ((match = dayFirst.exec(text))) { const d = at(+match[3], month(match[2]), +match[1]); if (d) return d; }
   const iso = /(?:^|\D)(\d{4})-(\d{2})-(\d{2})(?!\d)/.exec(text);
   if (iso) return at(+iso[1], +iso[2] - 1, +iso[3]);
