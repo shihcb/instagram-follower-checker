@@ -2553,6 +2553,12 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     // now put the new usernames on screen over the leaving ones.
     if (holdRedraw(altView, refreshView)) return;
     if (pageLoading) { settleRender(); return; }
+    // Mid merge (the cloud's copy down, this device's newer changes not yet
+    // put back over it): the redraw waits for the merged data — drawn now,
+    // a view showed the older copy for a frame and its rows slid twice (an
+    // import made here with another device open: the changes view played
+    // its rows out and in again two seconds later).
+    if (typeof mergingCloud !== 'undefined' && mergingCloud) { clearTimeout(refreshLater); refreshLater = setTimeout(refreshView, 60); return; }
     // Mid view push (an undo, a star or an import landing while one view
     // slides out and another in): the redraw waits for the push to end —
     // drawn now, it replaced both pages where they were: the one leaving
