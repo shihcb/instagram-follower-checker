@@ -1037,7 +1037,8 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     return acc && !acc.demo ? `${String(acc.username || acc.originalUsername).toLowerCase()}-` : '';
   };
   const fileDate = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const longDate = (t) => new Date(t).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).toLowerCase();
+  // (the year only when it isn't this one, as settings' "imported december 30" and the timeline say theirs)
+  const longDate = (t) => { const d = new Date(t); return d.toLocaleDateString('en-US', d.getFullYear() === new Date().getFullYear() ? { month: 'long', day: 'numeric' } : { month: 'long', day: 'numeric', year: 'numeric' }).toLowerCase(); };
   async function downloadSaved(key, entry) {
     const who = key === '_global_' ? 'lists' : key;
     if (entry.files) {
