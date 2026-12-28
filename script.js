@@ -4121,6 +4121,30 @@ function renderAccountChips(animate = false, { force = false } = {}) {
   // it closes — it stayed up over nothing, its save and delete doing nothing.
   if (state.editingAccountKey && editingAccountNow() === null && elements.accountModalOverlay && elements.accountModalOverlay.classList.contains('show')) closeAccountModal();
 
+  // An account deleted on another device, arriving while the app is up:
+  // its chip leaves as it does for a delete made here (it vanished in one
+  // frame, the others jumping into its place) — the row is rebuilt once
+  // it has gone, as after a delete here.
+  const fromAfar = isSyncingFromCloud && cloudReady && !force;
+  if (fromAfar) {
+    const still = new Set((state.instagramAccounts || []).map(acc => acc.originalUsername.toLowerCase()));
+    const gone = Array.from(elements.accountChipsList.querySelectorAll('.account-chip')).filter(c => !still.has(c.getAttribute('data-account-name')));
+    if (gone.length && typeof gone[0].animate === 'function') {
+      gone.forEach(c => {
+        chipRenderHolds++;
+        animateChipExit(c);
+        setTimeout(() => {
+          chipRenderHolds = Math.max(0, chipRenderHolds - 1);
+          c.remove();
+          if (chipRenderHolds > 0) return;
+          renderAccountChips(false, { force: true });
+          setTimeout(() => { elements.accountChipsList.style.minHeight = ''; }, 500);
+        }, CHIP_EXIT_MS);
+      });
+      return;
+    }
+  }
+
   const accounts = state.instagramAccounts || [];
   const accountMgmtRow = document.getElementById('account-mgmt-row');
   if (accountMgmtRow) {
@@ -4155,7 +4179,8 @@ function renderAccountChips(animate = false, { force = false } = {}) {
     let chip = existing.get(name);
     if (!chip) {
       chip = createAccountChip(name);
-      if (animate) {
+      // (one added on another device fades in too, beside the chips already here)
+      if (animate || (fromAfar && existing.size > 0)) {
         chip.classList.add('fade-in');
         if (rowOpening) chip.classList.add('after-row');
       }
