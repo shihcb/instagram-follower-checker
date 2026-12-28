@@ -1542,7 +1542,9 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   async function disconnectDrive() {
     const ok = await showSiteConfirm('remove google drive?', '', 'remove', 'cancel');
     if (!ok) return;
-    if (driveToken && window.google && google.accounts && google.accounts.oauth2) google.accounts.oauth2.revoke(driveToken.value, () => {});
+    // (google's own call failing — its script half-loaded, a pass it won't take —
+    // never stops the removal: it threw, and "remove" did nothing, silently)
+    try { if (driveToken && window.google && google.accounts && google.accounts.oauth2) google.accounts.oauth2.revoke(driveToken.value, () => {}); } catch (e) { console.error('[features] google revoke failed:', e); }
     driveToken = null;
     storageSet('drive_on', '0');
     storageRemove('drive_email');
@@ -1562,7 +1564,7 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     } catch (e) { return null; }
   }
   // Sync now's progress — the financial dashboard's bar: a tint filling the
-  // button from the left with a line along its foot, eased up by the clock
+  // button from the left (no line under it), eased up by the clock
   // and by each step reached; its words the step it's on (fading across).
   // Done: it eases the rest of the way, says what it did for a few seconds,
   // and fades away.
@@ -1622,8 +1624,9 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     };
   }
   // The google drive row (the dashboard's icloud mail row): connected, the
-  // account's address as a badge where its state goes (tapped, its window:
-  // "disconnect google drive?"); not, a "connect" button.
+  // account's address as a badge where its state goes (tapped, it opens the
+  // exports in drive; "remove" beside it asks "remove google drive?"); not,
+  // a "connect" button.
   // Sync now sits above log out, and can be tapped once it's connected.
   function refreshDrive() {
     const row = document.getElementById('drive-row');
