@@ -2472,10 +2472,14 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       el.animate([{ transform: `translateX(${from.x}px)`, opacity: from.o }, { transform: `translateX(${to}px)`, opacity: PUSH_DIM }], { ...t, fill: 'forwards' });
     });
     const token = ++viewToken;
+    viewPushUntil = performance.now() + longest + 30;
     switchTimer = setTimeout(() => { if (token === viewToken) finishSwitch(); }, longest + 30);
     }
   }
   let switchTimer = null;
+  // (until when a view push is playing: a redraw for changed data waits for it — see refreshView)
+  let viewPushUntil = 0;
+  let refreshLater = null;
   // Once a switch has played out: what slid away is put away.
   function finishSwitch() {
     if (!altView) return;
@@ -2530,6 +2534,13 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     // now put the new usernames on screen over the leaving ones.
     if (holdRedraw(altView, refreshView)) return;
     if (pageLoading) { settleRender(); return; }
+    // Mid view push (an undo, a star or an import landing while one view
+    // slides out and another in): the redraw waits for the push to end —
+    // drawn now, it replaced both pages where they were: the one leaving
+    // vanished half-way out and the one arriving sat in place at once.
+    clearTimeout(refreshLater);
+    const wait = viewPushUntil - performance.now();
+    if (wait > 0) { refreshLater = setTimeout(refreshView, wait + 20); return; }
     if (currentView === 'stats') { renderView(); return; }
     if (renderView(true) === altView._html) return; // nothing changed
     const oldPane = altView.querySelector('.insights-pane:not(.pane-leaving)');
