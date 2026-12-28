@@ -10494,6 +10494,10 @@ if (!IS_MAC) {
   // focus as it opens: its opener is the one before).
   let current = null, before = null;
   document.addEventListener('focusin', (e) => { if (e.target !== current) { before = current; current = e.target; } }, true);
+  // (when the focus last went nowhere: what had it long ago didn't open
+  // the window that opens now)
+  let lostAt = 0;
+  document.addEventListener('focusout', (e) => { if (!e.relatedTarget) lostAt = Date.now(); }, true);
   const openers = new WeakMap();
   const has = (value, name) => (` ${value || ''} `).includes(` ${name} `);
   new MutationObserver((records) => {
@@ -10504,7 +10508,14 @@ if (!IS_MAC) {
       const closed = has(oldValue, 'show') && !el.classList.contains('show');
       if (opened) {
         const active = document.activeElement;
-        const from = [active, current, before].find(x => x && x !== document.body && x.isConnected && !el.contains(x));
+        // (the focused thing, or the one that had the focus until a moment
+        // ago — a window's opener blurs itself as it opens. One that lost it
+        // earlier is not the opener: a window opened by a click that moves no
+        // focus — a script's, or any button's in Safari — and closed with
+        // Escape put the focus, ring and all, on whatever was focused last,
+        // however long ago)
+        const recent = Date.now() - lostAt < 1000;
+        const from = [active, recent || (active && active !== document.body) ? current : null, recent || (active && active !== document.body) ? before : null].find(x => x && x !== document.body && x.isConnected && !el.contains(x));
         if (from) openers.set(el, from); else openers.delete(el);
       } else if (closed) {
         const from = openers.get(el);
