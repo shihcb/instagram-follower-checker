@@ -1155,7 +1155,9 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   // One tab per account (list 3's own tab bar and sliding highlight), each
   // with its own list of imports; switching slides the lists sideways with
   // list 3's tab push (slideSub — the same code list 3's tabs run).
+  let savedDrawnYear = 0; // (the year its rows' dates were written in: see the wake-up below)
   function renderSavedImports() {
+    savedDrawnYear = new Date().getFullYear();
     const tabs = savedAccounts();
     const navHost = savedOverlay.querySelector('.saved-imports-nav');
     const host = savedOverlay.querySelector('.saved-imports-panes');
@@ -1201,7 +1203,12 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
     // next time the app was opened — left open for days, never; and with no
     // message bar, "retry" was nowhere to tap.
     window.addEventListener('online', retryKeptFiles);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryKeptFiles(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      retryKeptFiles();
+      // (the window left open over new year: its rows' dates gain last year — they read "december 30" on, as if this year's)
+      if (savedOverlay && savedOverlay.classList.contains('show') && savedDrawnYear && savedDrawnYear !== new Date().getFullYear()) refreshSavedImports();
+    });
     let doneFor = null;
     setInterval(() => {
       if (!currentUser) { doneFor = null; return; }
