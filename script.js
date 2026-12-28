@@ -9107,6 +9107,9 @@ function initAuth() {
       }
       if (forgotBusy) return;
       forgotBusy = true;
+      // (its own "enter your email first" goes once there is one: on a slow
+      // line it stayed up, wrong, for as long as the email took to go out)
+      if (elements.authErrorMsg && elements.authErrorMsg.textContent.trim() === 'enter your email first') setAuthAlert(elements.authErrorMsg, null);
       let error = null;
       try { ({ error } = await supabaseClient.auth.resetPasswordForEmail(email)); } catch (err) { console.error(err); error = {}; }
       forgotBusy = false;
