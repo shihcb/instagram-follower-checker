@@ -3234,7 +3234,9 @@ async function unzipImportFiles(zip, deep = false) {
     let usize = cd.getUint32(p + 24, true);
     const nameLen = cd.getUint16(p + 28, true), extraLen = cd.getUint16(p + 30, true), commentLen = cd.getUint16(p + 32, true);
     let local = cd.getUint32(p + 42, true);
-    const name = utf8.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nameLen));
+    // (a zip made by an old Windows tool writes its folders with "\": every
+    // file then read as one long name, and no list was found in it)
+    const name = utf8.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nameLen)).replace(/\\/g, '/');
     if (csize === 0xffffffff || usize === 0xffffffff || local === 0xffffffff) {
       for (let e = p + 46 + nameLen, end = e + extraLen; e + 4 <= end;) {
         const id = cd.getUint16(e, true), len = cd.getUint16(e + 2, true);
