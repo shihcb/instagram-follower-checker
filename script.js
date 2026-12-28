@@ -7929,7 +7929,11 @@ function updateInstructionsStepUI() {
     }
     // (not in select mode: it unfollowed a picked row, the picks left counting it — kept armed for after)
     const selecting = !!document.querySelector('#list-unfollowers.select-mode, .results-extra.select-mode');
-    if (autoOpenToggle && autoOpenToggle.checked && state.pendingAutoOpen && !selecting) {
+    // (nor while list 3 isn't what's on screen — a view, another tab, a
+    // window over it: its next row was unfollowed and its profile opened
+    // unseen — kept armed for after, as above)
+    const away = !!document.querySelector('.modal-overlay.show') || !elements.listUnfollowers || !elements.listUnfollowers.getClientRects().length;
+    if (autoOpenToggle && autoOpenToggle.checked && state.pendingAutoOpen && !selecting && !away) {
       if (Date.now() - lastAutoOpenReturn < 1500) return;
       lastAutoOpenReturn = Date.now();
       state.pendingAutoOpen = false; // Reset to avoid double execution
