@@ -1534,7 +1534,9 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
       if (imported) pushToCloud();
       showToast('google drive couldn’t be synced', 'retry', syncDrive, { duration: 10000 });
       failed = true; // (its fill fades from where it is — never to the end as if it had worked: the dashboard's stop(said, ok))
-      said = 'couldn’t be synced'; // (on its button: a failed sync looked done — the bar filled and went back to "sync now")
+      // (on its button: a failed sync looked done — the bar filled and went back to "sync now";
+      // a first "connect" that fails — google's window closed, blocked — never got as far as a sync)
+      said = driveOn() ? 'couldn’t be synced' : 'couldn’t be connected';
     } finally {
       if (driveSync === sync) driveSync = null; // (logged out: already let go, and maybe the next person's own since)
       bar.stop(said, !failed);
