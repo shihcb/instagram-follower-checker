@@ -8297,4 +8297,10 @@ body.is-native #btn-upload-folder {
   .export-option.on .export-check { forced-color-adjust: none; background: Highlight !important; border-color: Highlight !important; color: HighlightText !important; }
   .export-option.on .export-check svg { stroke: HighlightText !important; }
   .export-option.on, .account-chip.active, .user-row.selected, .user-row.multi-selected, [role="tab"][aria-selected="true"] { outline: 2px solid Highlight !important; outline-offset: -2px !important; }
+  /* (the switch was an empty box, on or off: its knob is drawn again, and "on" is filled) */
+  .switch .slider, .switch .slider:before { forced-color-adjust: none; }
+  .switch .slider { background: Canvas !important; border: 1px solid ButtonText !important; }
+  .switch .slider:before { background: ButtonText !important; }
+  .switch input:checked + .slider { background: Highlight !important; border-color: Highlight !important; }
+  .switch input:checked + .slider:before { background: HighlightText !important; }
 }
