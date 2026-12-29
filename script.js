@@ -8620,7 +8620,7 @@ function initAuth() {
               showProfileView();
               playAppEntrance();
               if (holdAuthButtonRelease) holdAuthButtonRelease(); // (the log-in button's spinner, kept till now)
-            }, 450);
+            }, reducedMotion() ? 0 : 450); // (reduce motion: the log-in page is gone at once — the page stood empty for the 450ms its fade would have taken)
           } else {
             relocateAppGridForAuthState(true, () => {
               document.documentElement.classList.add('is-logged-in');
