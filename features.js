@@ -327,7 +327,9 @@
       undoStack.push({ snap, message });
       if (undoStack.length > 50) undoStack.shift();
       refreshUndo();
-    }, ROW_MOTION_MS + 60);
+      // (Reduce Motion: no slide to wait for — the row was gone at once and
+      // the undo button stayed dim for half a second more)
+    }, (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ROW_MOTION_MS) + 60);
   }
   function setUndoReady(ready) {
     if (!undoBtn) return;
