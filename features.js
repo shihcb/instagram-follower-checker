@@ -4311,6 +4311,8 @@ const zipName = (ref) => (ref && typeof ref === 'object') ? (ref.zip === 't' && 
   }
 
   function updateExportButton() {
+    // (a ticked option says it is ticked: a screen reader heard only its name, ticked or not)
+    exportOverlay.querySelectorAll('.export-option[data-kind], .export-option.export-image').forEach(o => o.setAttribute('aria-pressed', o.classList.contains('on') ? 'true' : 'false'));
     const lists = exportOverlay.querySelectorAll('.export-option.on[data-kind]').length;
     const image = exportOverlay.querySelector('.export-image').classList.contains('on');
     const go = exportOverlay.querySelector('[data-exp="go"]');
