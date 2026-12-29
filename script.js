@@ -2426,7 +2426,7 @@ function updateResultsUI({ animate = false, matchRenames = false } = {}) {
         if (window.igFeatures && window.igFeatures.markSelected) window.igFeatures.markSelected(listEl); // (picks still marked, as appendRowTail's rows are)
         animateResultsReentry(listEl, new Map(), new Map(), { enter: true });
         appendRowTail(listEl, now, cut, ROW_TAIL_DELAY);
-      }, ROW_MOTION_MS + 30);
+      }, reducedMotion() ? 0 : ROW_MOTION_MS + 30); // (reduce motion: the old rows are gone at once — list 3 stood empty for the half second they'd have taken to leave)
     } else if (flip && !listWasHidden) {
       const tail = reconcileUnfollowerRows(listEl, filtered, { animate, resumeTops, renamedFrom, keptExits });
       appendRowTail(listEl, filtered, tail, ROW_TAIL_DELAY);
@@ -2464,7 +2464,7 @@ function updateResultsUI({ animate = false, matchRenames = false } = {}) {
         showResultsEmpty(true);
       }
     };
-    setTimeout(hideWhenDone, ROW_MOTION_MS);
+    setTimeout(hideWhenDone, reducedMotion() ? 0 : ROW_MOTION_MS); // (reduce motion: nothing is leaving — the empty words come at once)
   } else {
     // Empty the hidden list too: rows left in it still counted for the
     // keyboard shortcuts (pressing 1 opened and unfollowed an invisible,
