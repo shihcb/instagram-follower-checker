@@ -75,6 +75,30 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 // other one open got the same report from supabase, and asked too
 const OPENED_FOR_RESET = /(^|[#&])type=recovery(&|$)/.test(location.hash || '');
 
+// Where the sign-in is kept: this device's storage — and, in a browser that
+// refuses to store anything (cookies blocked, an embedded web view, a full
+// disk: every write throws), only for this visit. The sign-in went straight
+// into that storage, the write threw, and log in said "you couldn't be
+// logged in" every time; where reading it threw, there was no cloud at all.
+const authStore = (() => {
+  const visit = new Map(); // what this device wouldn't keep
+  const device = () => { try { return window.localStorage; } catch (e) { return null; } };
+  return {
+    getItem(key) {
+      if (visit.has(key)) return visit.get(key);
+      try { const d = device(); return d ? d.getItem(key) : null; } catch (e) { return null; }
+    },
+    setItem(key, value) {
+      try { const d = device(); if (d) { d.setItem(key, value); visit.delete(key); return; } } catch (e) {}
+      visit.set(key, String(value));
+    },
+    removeItem(key) {
+      visit.delete(key);
+      try { const d = device(); if (d) d.removeItem(key); } catch (e) {}
+    }
+  };
+})();
+
 let supabaseClient = null;
 if (SUPABASE_URL && SUPABASE_ANON_KEY) {
   try {
@@ -88,7 +112,7 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
-        storage: window.localStorage,
+        storage: authStore,
       },
       // A save or a load the cloud never answers (the connection stalled —
       // a phone changing networks, going to sleep) gives up after half a
