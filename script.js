@@ -1231,7 +1231,8 @@ function parseRawText(text) {
   // see (a zero-width space copied along): each of those lines was dropped,
   // and taken out of the box. A semicolon between names is a comma.)
   const lines = text.split('\n')
-    .map(line => line.replace(/[\u200b-\u200d\u2060\ufeff]/g, '').trim().replace(/^(?:[-*•‣◦]|\d{1,5}[.)])\s+(?=\S)/, '').replace(/\s*;\s*/g, ', ').replace(/,\s*$/, '')
+    .map(line => line.replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').trim() // (and the marks for text direction, copied along from a right-to-left page: "\u202ahal\u202c" was dropped)
+     .replace(/^(?:[-*•‣◦]|\d{1,5}[.)])\s+(?=\S)/, '').replace(/\s*;\s*/g, ', ').replace(/,\s*$/, '')
       // (a name alone on its line with a full stop after it — the end of a
       // sentence it was copied from: no username ends in one. "bob." was
       // kept as its own account, and never matched "bob" in the other list)
