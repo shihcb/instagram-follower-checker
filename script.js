@@ -9210,7 +9210,7 @@ function initAuth() {
         }
       }
       } finally { btn._leaving = false; }
-    }, APP_EXIT_MS);
+    }, reducedMotion() ? 0 : APP_EXIT_MS); // (reduce motion: the app is gone at once — the page stood empty for the 450ms it would have taken to leave)
   });
 
   // Handle Import Files Selection
