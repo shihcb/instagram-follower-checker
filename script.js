@@ -4326,7 +4326,7 @@ function saveAccountFromModal() {
   // Only a name that can be an instagram username ("Carol Smith" was kept,
   // and no export could ever be matched to it), and not another chip's
   // (two "@bob" chips)
-  const refuse = (title, message) => { closeAccountModal(); setTimeout(() => showSiteAlert(title, message), OVERLAY_CLEAR_MS); };
+  const refuse = (title, message) => { closeAccountModal(); setTimeout(() => showSiteAlert(title, message), reducedMotion() ? 0 : OVERLAY_CLEAR_MS); };
   if (!/^[a-z0-9._]{1,30}$/.test(username) || !isValidUsername(username)) { // (never only dots)
     refuse('not an instagram username', 'usernames are up to 30 letters, numbers, dots and underscores');
     return;
@@ -4341,7 +4341,7 @@ function saveAccountFromModal() {
 
   if (index < 0 && isNewAccountOverLimit(username)) {
     closeAccountModal();
-    setTimeout(showAccountLimitAlert, OVERLAY_CLEAR_MS);
+    setTimeout(showAccountLimitAlert, reducedMotion() ? 0 : OVERLAY_CLEAR_MS);
     return;
   }
 
@@ -4349,7 +4349,7 @@ function saveAccountFromModal() {
   // covers the chip row while fading), so a new chip's entrance is seen.
   closeAccountModal();
   const key = state.editingAccountKey;
-  setTimeout(() => applyAccountFromModal(username, index, key), OVERLAY_CLEAR_MS);
+  setTimeout(() => applyAccountFromModal(username, index, key), reducedMotion() ? 0 : OVERLAY_CLEAR_MS); // (reduce motion: nothing fades — it waited half a second for a window already gone)
 }
 
 function applyAccountFromModal(username, index, key = null) {
@@ -6481,7 +6481,7 @@ function setupEventListeners() {
   if (btnTryDemo) {
     btnTryDemo.addEventListener('click', () => {
       closeImportMenu();
-      setTimeout(startDemo, OVERLAY_CLEAR_MS);
+      setTimeout(startDemo, reducedMotion() ? 0 : OVERLAY_CLEAR_MS);
     });
   }
 
