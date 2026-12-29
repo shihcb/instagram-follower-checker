@@ -2982,7 +2982,7 @@ function smoothClearTextarea(textareaEl, callback) {
       textareaEl.value = '';
       textareaEl.classList.remove('textarea-fade-out');
       if (callback) callback();
-    }, ROW_MOTION_MS); // the text's fade (style.css, .textarea-fade-out)
+    }, reducedMotion() ? 0 : ROW_MOTION_MS); // the text's fade (style.css, .textarea-fade-out) — reduce motion: nothing fades, the box and its list emptied half a second late
   } else {
     textareaEl.value = '';
     if (callback) callback();
