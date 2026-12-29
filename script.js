@@ -4572,13 +4572,15 @@ function deleteAccountFromModal() {
           // height (minHeight) so it eases shut instead of snapping.
           renderAccountChips(false, { force: true });
           setTimeout(() => { elements.accountChipsList.style.minHeight = ''; }, 500); // the row's 0.45s close
-        }, CHIP_EXIT_MS);
+        }, reducedMotion() ? 0 : CHIP_EXIT_MS);
       });
     } else {
       performDelete();
       renderAccountChips(true);
     }
-  }, CHIP_EXIT_DELAY);
+  // (reduce motion: the window is gone at once and the chip doesn't glide out — the deleted
+  // account's rows stayed up for the window's 450ms, and its chip for 450ms more)
+  }, reducedMotion() ? 0 : CHIP_EXIT_DELAY);
 }
 
 function closeAllSubMenusAndPopups() {
