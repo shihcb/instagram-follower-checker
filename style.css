@@ -8303,4 +8303,9 @@ body.is-native #btn-upload-folder {
   .switch .slider:before { background: ButtonText !important; }
   .switch input:checked + .slider { background: Highlight !important; border-color: Highlight !important; }
   .switch input:checked + .slider:before { background: HighlightText !important; }
+  /* (the instructions' step dots were gone — nothing said which step it is — and the
+     timeline's two keys lost their colours while its lines kept theirs) */
+  .instructions-step-dots .dot { forced-color-adjust: none; background: GrayText !important; }
+  .instructions-step-dots .dot.active { background: Highlight !important; }
+  .timeline-key i { forced-color-adjust: none; }
 }
