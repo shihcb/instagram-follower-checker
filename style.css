@@ -8285,3 +8285,16 @@ body.is-native #btn-upload-folder {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Windows high contrast (forced colours) paints every colour itself: the
+   export window's unticked boxes all showed their tick (its ink is only
+   see-through), and what is picked — a tab, an account, a ticked option, a
+   ticked row — was told apart by a background that mode takes away. Only
+   there: the unticked tick is hidden, and what is picked takes the system's
+   own highlight. Nothing changes outside that mode. */
+@media (forced-colors: active) {
+  .export-option:not(.on) .export-check svg { visibility: hidden; }
+  .export-option.on .export-check { forced-color-adjust: none; background: Highlight !important; border-color: Highlight !important; color: HighlightText !important; }
+  .export-option.on .export-check svg { stroke: HighlightText !important; }
+  .export-option.on, .account-chip.active, .user-row.selected, .user-row.multi-selected, [role="tab"][aria-selected="true"] { outline: 2px solid Highlight !important; outline-offset: -2px !important; }
+}
