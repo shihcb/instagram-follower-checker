@@ -3436,7 +3436,16 @@ async function processImportFiles(files, isFolderUpload = false, opts = {}) {
   // drive's own imports run one after another, while its sync counts as busy.)
   if (!opts.fromDrive && accountsBusy()) { sayAccountsBusy(); return false; }
   importsRunning++;
-  try { return await processImportFilesNow(files, isFolderUpload, opts); } finally { importsRunning--; }
+  // (the two boxes can't be typed in meanwhile: names typed or pasted while an
+  // import ran were read a moment later as the new account's whole list 2 —
+  // its own, just imported, gone, and nothing said. As when logged out.)
+  const lockBoxes = (on) => { [elements.inputFollowing, elements.inputFollowers].forEach(box => { if (box) box.readOnly = on; }); };
+  flushListInputs(); // (what was typed just before it began is the account on screen's, taken now — still waiting out its pause, it was read mid-import)
+  lockBoxes(true);
+  try { return await processImportFilesNow(files, isFolderUpload, opts); } finally {
+    importsRunning--;
+    if (importsRunning === 0) lockBoxes(!!document.body.classList.contains('auth-logged-out'));
+  }
 }
 async function processImportFilesNow(files, isFolderUpload = false, { username = null, fromDrive = false } = {}) {
   if (!files || files.length === 0) return false;
