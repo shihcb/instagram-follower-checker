@@ -4544,10 +4544,19 @@ function deleteAccountFromModal() {
 
     // 4. Reset selection if the deleted account was selected
     if (state.selectedAccountUsername && state.selectedAccountUsername.toLowerCase() === acc) {
-      state.selectedAccountUsername = null;
-      storageRemove('selected_instagram_account');
-      rememberNoAccountSelected();
-      loadAccountData(null, false, true); // its usernames slide out of list 3, like unselecting its chip
+      // (the demo deleted: the account picked before it comes back, as it does when the demo is
+      // left any other way — clearDemoData put it back in storage and this step took it out again:
+      // nothing was picked, with a real account right there)
+      const before = isDemoAccount(deletedAccount) ? String(storageGet('demo_was_selected') || '').toLowerCase() : '';
+      const back = before ? state.instagramAccounts.find(a => !isDemoAccount(a) && (a.originalUsername || '').toLowerCase() === before) : null;
+      if (back) {
+        loadAccountData(back.originalUsername, false, true);
+      } else {
+        state.selectedAccountUsername = null;
+        storageRemove('selected_instagram_account');
+        rememberNoAccountSelected();
+        loadAccountData(null, false, true); // its usernames slide out of list 3, like unselecting its chip
+      }
     }
 
     pushToCloud();
